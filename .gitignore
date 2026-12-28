@@ -4,8 +4,37 @@ dist/
 *.log
 .DS_Store
 Thumbs.db
+
+# Sensitive files, keys, and local credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.crt
+*.token
+*secret*.json
+*credential*.json
+
+# Local runtime data, cookies, and imported recorder configs
+config.ini
+URL_config.ini
+settings.json
+rooms.json
+.rename-history.json
+userData/
+
+# Local-only / unpublished assets and large binaries
 DouyinLiveRecorder_v4.0.7/
 recordings/
 build/ffmpeg/
 build/.ffmpeg-tmp/
+build/.icon-tmp/
 website/
+*.exe
+*.mp4
+*.flv
+*.mkv
