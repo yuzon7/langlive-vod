@@ -149,7 +149,7 @@ export default function App() {
                   </option>
                 ))}
               </optgroup>
-              <optgroup label="深色開發主題">
+              <optgroup label="深色主題">
                 {THEME_OPTIONS.filter((t) => t.mode === 'dark').map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.name}
@@ -183,6 +183,7 @@ export default function App() {
             onAddRoom={async (input) => {
               await window.langliveApi.addRoom(input)
             }}
+            onSearchAnchors={(keyword) => window.langliveApi.searchAnchors(keyword)}
             onRemoveRoom={(id) => window.langliveApi.removeRoom(id)}
             onToggleMonitor={async (id, enabled) => {
               await window.langliveApi.toggleMonitor(id, enabled)

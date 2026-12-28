@@ -21,6 +21,8 @@ export interface RoomItem {
   roomId: string
   rawInput: string
   anchorName: string
+  avatarUrl?: string
+  bio?: string
   autoMonitor: boolean
   status: RoomStatus
   lastError?: string
@@ -35,10 +37,21 @@ export interface RoomItem {
 export interface LiveInfoResult {
   roomId: string
   anchorName: string
+  avatarUrl?: string
+  bio?: string
   isLive: boolean
   flvUrl?: string
   m3u8Url?: string
   recordUrl?: string
+}
+
+export interface SearchAnchorResult {
+  roomId: string
+  anchorName: string
+  avatarUrl?: string
+  bio?: string
+  isLive: boolean
+  fansCount?: number
 }
 
 export type WebhookType = 'discord' | 'telegram' | 'custom'

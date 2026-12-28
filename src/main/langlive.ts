@@ -1,5 +1,5 @@
 import { ProxyAgent, fetch as undiciFetch, type RequestInit } from 'undici'
-import type { LiveInfoResult } from '../shared/types'
+import type { LiveInfoResult, SearchAnchorResult } from '../shared/types'
 
 export const LANGLIVE_HEADERS = {
   origin: 'https://www.lang.live',
@@ -43,15 +43,35 @@ export function parseLangLiveRoomId(input: string): string {
 }
 
 interface LangLiveApiResponse {
-  ret_code?: number
+  ret_code?: number | string
   ret_msg?: string
   data?: {
     live_info?: {
       nickname?: string
+      headimg?: string
+      sign?: string
       live_status?: number
       liveurl?: string
       liveurl_hls?: string
     }
+  }
+}
+
+interface LangLiveSearchUser {
+  pfid?: number | string
+  uid?: number | string
+  nickname?: string
+  headimg?: string
+  sign?: string
+  live_status?: number
+  fans?: number
+}
+
+interface LangLiveSearchResponse {
+  ret_code?: number | string
+  ret_msg?: string
+  data?: {
+    users?: LangLiveSearchUser[]
   }
 }
 
@@ -104,12 +124,16 @@ export async function fetchLangLiveInfo(
     }
 
     const anchorName = liveInfo.nickname?.trim() || `主播_${roomId}`
+    const avatarUrl = liveInfo.headimg?.trim() || undefined
+    const bio = liveInfo.sign?.trim() || undefined
     const isLive = liveInfo.live_status === 1
 
     if (!isLive) {
       return {
         roomId,
         anchorName,
+        avatarUrl,
+        bio,
         isLive: false
       }
     }
@@ -121,11 +145,88 @@ export async function fetchLangLiveInfo(
     return {
       roomId,
       anchorName,
+      avatarUrl,
+      bio,
       isLive: Boolean(recordUrl),
       flvUrl,
       m3u8Url,
       recordUrl
     }
+  } finally {
+    clearTimeout(timeout)
+    if (dispatcher) {
+      await dispatcher.close()
+    }
+  }
+}
+
+export async function searchLangLiveAnchors(
+  keyword: string,
+  options: FetchLangLiveOptions = {}
+): Promise<SearchAnchorResult[]> {
+  const trimmed = keyword.trim()
+  if (!trimmed) {
+    return []
+  }
+
+  const headers: Record<string, string> = { ...LANGLIVE_HEADERS }
+  if (options.cookie && options.cookie.trim()) {
+    headers['Cookie'] = options.cookie.trim()
+  }
+
+  const apiUrl = `https://api.lang.live/langweb/v1/search/global?keyword=${encodeURIComponent(trimmed)}&page=1&limit=20`
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? 15_000)
+
+  let dispatcher: ProxyAgent | undefined
+  if (options.proxyUrl && options.proxyUrl.trim()) {
+    dispatcher = new ProxyAgent(options.proxyUrl.trim())
+  }
+
+  try {
+    const fetchFn = options.fetchImpl ?? undiciFetch
+    const init: RequestInit = {
+      method: 'GET',
+      headers,
+      signal: controller.signal
+    }
+    if (dispatcher) {
+      init.dispatcher = dispatcher
+    }
+
+    const response = await fetchFn(apiUrl, init)
+    if (!response.ok) {
+      throw new Error(`浪Live 搜尋 API 回傳錯誤狀態碼 HTTP ${response.status}`)
+    }
+
+    const json = (await response.json()) as LangLiveSearchResponse
+    const users = json.data?.users ?? []
+    const results: SearchAnchorResult[] = []
+
+    for (const user of users) {
+      const id = String(user.pfid ?? user.uid ?? '').trim()
+      if (!id) {
+        continue
+      }
+      results.push({
+        roomId: id,
+        anchorName: user.nickname?.trim() || `主播_${id}`,
+        avatarUrl: user.headimg?.trim() || undefined,
+        bio: user.sign?.trim() || undefined,
+        isLive: user.live_status === 1,
+        fansCount: typeof user.fans === 'number' ? user.fans : undefined
+      })
+    }
+
+    // Show currently live streamers first, then by fans count descending
+    results.sort((a, b) => {
+      if (a.isLive !== b.isLive) {
+        return a.isLive ? -1 : 1
+      }
+      return (b.fansCount ?? 0) - (a.fansCount ?? 0)
+    })
+
+    return results
   } finally {
     clearTimeout(timeout)
     if (dispatcher) {

@@ -112,7 +112,7 @@ export function SettingsPage({
       <div className="panel-card">
         <div className="section-title">
           <Palette size={17} />
-          系統外觀與配色（12 款常用軟體／開發主題）
+          系統外觀與配色（12 款精選主題）
         </div>
         <div className="theme-grid">
           {THEME_OPTIONS.map((item) => (

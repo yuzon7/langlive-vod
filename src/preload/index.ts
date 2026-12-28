@@ -12,6 +12,7 @@ const langliveApi: LangLiveApi = {
   stopRecord: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.ROOMS_STOP, id),
   syncRoomFolders: (targetDir?: string) =>
     ipcRenderer.invoke(IPC_CHANNELS.ROOMS_SYNC_FOLDERS, targetDir),
+  searchAnchors: (keyword: string) => ipcRenderer.invoke(IPC_CHANNELS.ROOMS_SEARCH, keyword),
   getSettings: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET),
   updateSettings: (patch: Partial<AppSettings>) =>
     ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_UPDATE, patch),

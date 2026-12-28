@@ -9,6 +9,8 @@ export interface PersistedRoom {
   roomId: string
   rawInput: string
   anchorName: string
+  avatarUrl?: string
+  bio?: string
   autoMonitor: boolean
   outputFolder?: string
 }
@@ -91,6 +93,8 @@ export class AppStore {
           roomId: item.roomId,
           rawInput: item.rawInput,
           anchorName: item.anchorName,
+          avatarUrl: item.avatarUrl,
+          bio: item.bio,
           autoMonitor: item.autoMonitor,
           outputFolder: item.outputFolder,
           status: 'idle',
@@ -117,6 +121,8 @@ export class AppStore {
       roomId: room.roomId,
       rawInput: room.rawInput,
       anchorName: room.anchorName,
+      avatarUrl: room.avatarUrl,
+      bio: room.bio,
       autoMonitor: room.autoMonitor,
       outputFolder: room.outputFolder
     }))

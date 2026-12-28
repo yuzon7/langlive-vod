@@ -1,6 +1,22 @@
 import { useState } from 'react'
-import { FolderOpen, FolderSearch, Play, PlusCircle, Square, Trash2 } from 'lucide-react'
-import type { FolderSyncResult, RoomItem, RoomStatus, SystemHealth } from '../../../shared/types'
+import {
+  Check,
+  FolderOpen,
+  FolderSearch,
+  Play,
+  PlusCircle,
+  Search,
+  Square,
+  Trash2,
+  X
+} from 'lucide-react'
+import type {
+  FolderSyncResult,
+  RoomItem,
+  RoomStatus,
+  SearchAnchorResult,
+  SystemHealth
+} from '../../../shared/types'
 import { formatBytes, formatDuration } from '../utils/format'
 
 interface RoomsPageProps {
@@ -8,6 +24,7 @@ interface RoomsPageProps {
   health: SystemHealth
   defaultOutputDir: string
   onAddRoom: (input: string) => Promise<void>
+  onSearchAnchors: (keyword: string) => Promise<SearchAnchorResult[]>
   onRemoveRoom: (id: string) => Promise<void>
   onToggleMonitor: (id: string, enabled: boolean) => Promise<void>
   onStartManual: (id: string) => Promise<void>
@@ -25,11 +42,44 @@ const STATUS_LABEL: Record<RoomStatus, string> = {
   error: '連線異常'
 }
 
+function isDirectRoomInput(value: string): boolean {
+  const trimmed = value.trim()
+  return /^\d+$/.test(trimmed) || /lang\.live/i.test(trimmed)
+}
+
+function AvatarBadge({
+  name,
+  avatarUrl,
+  statusClass
+}: {
+  name: string
+  avatarUrl?: string
+  statusClass: string
+}) {
+  const [imgFailed, setImgFailed] = useState(false)
+  const initial = (name.trim()[0] || '#').toUpperCase()
+
+  if (avatarUrl && !imgFailed) {
+    return (
+      <img
+        src={avatarUrl}
+        alt={name}
+        className={`avatar-circle avatar-img ${statusClass}`}
+        referrerPolicy="no-referrer"
+        onError={() => setImgFailed(true)}
+      />
+    )
+  }
+
+  return <div className={`avatar-circle ${statusClass}`}>{initial}</div>
+}
+
 export function RoomsPage({
   rooms,
   health,
   defaultOutputDir,
   onAddRoom,
+  onSearchAnchors,
   onRemoveRoom,
   onToggleMonitor,
   onStartManual,
@@ -39,9 +89,77 @@ export function RoomsPage({
 }: RoomsPageProps) {
   const [input, setInput] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [searching, setSearching] = useState(false)
   const [syncing, setSyncing] = useState(false)
+  const [addingRoomId, setAddingRoomId] = useState<string | null>(null)
+  const [searchResults, setSearchResults] = useState<SearchAnchorResult[] | null>(null)
+  const [lastSearchKeyword, setLastSearchKeyword] = useState('')
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [syncNotice, setSyncNotice] = useState<string | null>(null)
+
+  const monitoringCount = rooms.filter((r) => r.autoMonitor).length
+  const recordingCount = rooms.filter((r) => r.status === 'recording').length
+  const addedRoomIds = new Set(rooms.map((r) => r.roomId))
+
+  const runSearch = async (raw: string) => {
+    const keyword = raw.trim()
+    setErrorMsg(null)
+    setSyncNotice(null)
+    if (!keyword) {
+      setErrorMsg('請輸入中文主播名稱、房間 ID 或浪Live 網址')
+      return
+    }
+    setSearching(true)
+    try {
+      const results = await onSearchAnchors(keyword)
+      setSearchResults(results)
+      setLastSearchKeyword(keyword)
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err))
+    } finally {
+      setSearching(false)
+    }
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const trimmed = input.trim()
+    setErrorMsg(null)
+    setSyncNotice(null)
+    if (!trimmed) {
+      setErrorMsg('請輸入中文主播名稱、浪Live 網址或純數字房間 ID')
+      return
+    }
+
+    // If user typed Chinese name / non-URL text, automatically run online Chinese search!
+    if (!isDirectRoomInput(trimmed)) {
+      await runSearch(trimmed)
+      return
+    }
+
+    setSubmitting(true)
+    try {
+      await onAddRoom(trimmed)
+      setInput('')
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleAddFromSearch = async (item: SearchAnchorResult) => {
+    setAddingRoomId(item.roomId)
+    setErrorMsg(null)
+    try {
+      await onAddRoom(item.roomId)
+      setSyncNotice(`已將「${item.anchorName}」加入監控清單`)
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err))
+    } finally {
+      setAddingRoomId(null)
+    }
+  }
 
   const handleSyncFolders = async () => {
     setSyncing(true)
@@ -66,45 +184,35 @@ export function RoomsPage({
     }
   }
 
-  const monitoringCount = rooms.filter((r) => r.autoMonitor).length
-  const recordingCount = rooms.filter((r) => r.status === 'recording').length
-
-  const handleAdd = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setErrorMsg(null)
-    if (!input.trim()) {
-      setErrorMsg('請輸入浪Live 直播間網址或純數字房間 ID')
-      return
-    }
-    setSubmitting(true)
-    try {
-      await onAddRoom(input)
-      setInput('')
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : String(err))
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
   return (
     <>
-      <section className="hero-row" aria-label="快速新增與系統狀態">
+      <section className="hero-row" aria-label="搜尋、快速新增與系統狀態">
         <div className="panel-card quick-add-card">
-          <form className="quick-add-form" onSubmit={handleAdd}>
+          <form className="quick-add-form" onSubmit={handleSubmit}>
             <input
               className="input-pill"
               type="text"
-              placeholder="輸入浪Live 網址或房間 ID（例：https://www.lang.live/room/123456）"
-              aria-label="輸入浪Live 網址或房間 ID"
+              placeholder="輸入中文主播名稱搜尋，或貼上浪Live 網址／房間 ID"
+              aria-label="搜尋浪Live 主播或輸入網址與房間 ID"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              disabled={submitting}
+              disabled={submitting || searching}
             />
-            <button className="btn btn-primary" type="submit" disabled={submitting}>
-              <PlusCircle size={16} />
-              {submitting ? '加入中...' : '新增主播'}
+            <button
+              className="btn btn-primary"
+              type="button"
+              disabled={searching || submitting}
+              onClick={() => void runSearch(input)}
+            >
+              <Search size={15} />
+              {searching ? '搜尋中...' : '搜尋主播'}
             </button>
+            {isDirectRoomInput(input) && (
+              <button className="btn btn-soft" type="submit" disabled={submitting}>
+                <PlusCircle size={15} />
+                {submitting ? '加入中...' : '直接加入'}
+              </button>
+            )}
             <button
               className="btn btn-ghost"
               type="button"
@@ -146,16 +254,99 @@ export function RoomsPage({
         </div>
       </section>
 
+      {searchResults !== null && (
+        <section className="panel-card search-panel" aria-label="浪Live 搜尋結果">
+          <div className="row-between" style={{ marginBottom: 12 }}>
+            <div className="section-title" style={{ marginBottom: 0 }}>
+              <Search size={16} />
+              「{lastSearchKeyword}」的搜尋結果（共 {searchResults.length} 位）
+            </div>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => setSearchResults(null)}
+            >
+              <X size={14} />
+              關閉搜尋結果
+            </button>
+          </div>
+
+          {searchResults.length === 0 ? (
+            <div className="empty-state" style={{ padding: '24px 12px' }}>
+              找不到符合「{lastSearchKeyword}」的浪Live 主播，請嘗試換個關鍵字或直接輸入房間 ID。
+            </div>
+          ) : (
+            <div className="search-grid">
+              {searchResults.map((item) => {
+                const alreadyAdded = addedRoomIds.has(item.roomId)
+                const isAdding = addingRoomId === item.roomId
+                return (
+                  <div key={item.roomId} className="search-card">
+                    <div className="room-identity">
+                      <AvatarBadge
+                        name={item.anchorName}
+                        avatarUrl={item.avatarUrl}
+                        statusClass={item.isLive ? 'status-recording' : 'status-idle'}
+                      />
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div className="room-title-row">
+                          <span className="room-name">{item.anchorName}</span>
+                          <span
+                            className={`status-pill ${item.isLive ? 'status-recording' : 'status-offline'}`}
+                          >
+                            {item.isLive ? '● 直播中' : '未開播'}
+                          </span>
+                        </div>
+                        <div className="room-id-text">
+                          房間 ID：{item.roomId}
+                          {typeof item.fansCount === 'number' && (
+                            <> · 粉絲 {item.fansCount.toLocaleString()}</>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {item.bio && (
+                      <div className="room-bio" title={item.bio}>
+                        {item.bio}
+                      </div>
+                    )}
+
+                    <div className="row" style={{ justifyContent: 'flex-end' }}>
+                      {alreadyAdded ? (
+                        <button type="button" className="btn btn-ghost" disabled>
+                          <Check size={14} />
+                          已在監控清單
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          disabled={isAdding}
+                          onClick={() => void handleAddFromSearch(item)}
+                        >
+                          <PlusCircle size={14} />
+                          {isAdding ? '加入中...' : '加入監控'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
       {rooms.length === 0 ? (
         <div className="panel-card empty-state">
-          尚未新增任何浪Live 主播。在上方貼上直播間網址或輸入純數字房間 ID，加入後即可自動偵測開播並錄製。
+          尚未新增任何浪Live 主播。在上方輸入中文名稱搜尋，或貼上房間網址／純數字房間 ID 加入即可自動錄製。
         </div>
       ) : (
         <section className="room-grid" aria-label="監控主播清單">
           {rooms.map((room) => {
             const isRecording = room.status === 'recording'
             const isBusy = room.status === 'checking' || room.status === 'remuxing'
-            const initial = (room.anchorName.trim()[0] || '#').toUpperCase()
             const statusText =
               !room.autoMonitor && (room.status === 'idle' || room.status === 'offline')
                 ? '已暫停'
@@ -165,8 +356,12 @@ export function RoomsPage({
               <article key={room.id} className="room-card">
                 <div className="room-head">
                   <div className="room-identity">
-                    <div className={`avatar-circle status-${room.status}`}>{initial}</div>
-                    <div>
+                    <AvatarBadge
+                      name={room.anchorName}
+                      avatarUrl={room.avatarUrl}
+                      statusClass={`status-${room.status}`}
+                    />
+                    <div style={{ minWidth: 0 }}>
                       <div className="room-title-row">
                         <span className="room-name">{room.anchorName}</span>
                         <span className={`status-pill status-${room.status}`}>{statusText}</span>
@@ -194,6 +389,12 @@ export function RoomsPage({
                     </button>
                   </label>
                 </div>
+
+                {room.bio && (
+                  <div className="room-bio" title={room.bio}>
+                    {room.bio}
+                  </div>
+                )}
 
                 {room.lastError ? (
                   <div className="room-progress-bar is-error">

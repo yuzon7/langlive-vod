@@ -3,6 +3,7 @@ import type {
   FolderSyncResult,
   LogEntry,
   RoomItem,
+  SearchAnchorResult,
   SystemHealth,
   WebhookTestResult
 } from './types'
@@ -15,6 +16,7 @@ export const IPC_CHANNELS = {
   ROOMS_START_MANUAL: 'rooms:startManual',
   ROOMS_STOP: 'rooms:stop',
   ROOMS_SYNC_FOLDERS: 'rooms:syncFolders',
+  ROOMS_SEARCH: 'rooms:search',
   SETTINGS_GET: 'settings:get',
   SETTINGS_UPDATE: 'settings:update',
   SETTINGS_PICK_OUTPUT_DIR: 'settings:pickOutputDir',
@@ -36,6 +38,7 @@ export interface LangLiveApi {
   startManualRecord: (id: string) => Promise<RoomItem>
   stopRecord: (id: string) => Promise<RoomItem>
   syncRoomFolders: (targetDir?: string) => Promise<FolderSyncResult>
+  searchAnchors: (keyword: string) => Promise<SearchAnchorResult[]>
   getSettings: () => Promise<AppSettings>
   updateSettings: (patch: Partial<AppSettings>) => Promise<AppSettings>
   pickOutputDir: () => Promise<string | null>

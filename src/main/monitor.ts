@@ -9,6 +9,7 @@ import type {
   LogLevel,
   LogScope,
   RoomItem,
+  SearchAnchorResult,
   SystemHealth
 } from '../shared/types'
 import { getFreeDiskSpaceGb, isDiskSpaceSufficient } from './disk'
@@ -19,7 +20,7 @@ import {
   type RecordingHandle
 } from './ffmpeg'
 import { resolveAnchorOutputFolder, scanAndMatchFolders } from './folderMatcher'
-import { fetchLangLiveInfo, parseLangLiveRoomId } from './langlive'
+import { fetchLangLiveInfo, parseLangLiveRoomId, searchLangLiveAnchors } from './langlive'
 import { Notifier } from './notifier'
 import type { AppStore } from './store'
 
@@ -176,6 +177,13 @@ export class MonitorManager {
     })
   }
 
+  async searchAnchors(keyword: string): Promise<SearchAnchorResult[]> {
+    return searchLangLiveAnchors(keyword, {
+      proxyUrl: this.settings.proxyUrl,
+      cookie: this.settings.cookie
+    })
+  }
+
   async addRoom(input: string): Promise<RoomItem> {
     const roomId = parseLangLiveRoomId(input)
     const existing = this.rooms.find((r) => r.roomId === roomId)
@@ -184,6 +192,8 @@ export class MonitorManager {
     }
 
     let anchorName = `主播_${roomId}`
+    let avatarUrl: string | undefined
+    let bio: string | undefined
     let initialStatus: RoomItem['status'] = 'idle'
     let lastError: string | undefined
 
@@ -193,6 +203,8 @@ export class MonitorManager {
         cookie: this.settings.cookie
       })
       anchorName = info.anchorName
+      avatarUrl = info.avatarUrl
+      bio = info.bio
       initialStatus = info.isLive ? 'idle' : 'offline'
     } catch (err) {
       lastError = err instanceof Error ? err.message : String(err)
@@ -204,6 +216,8 @@ export class MonitorManager {
       roomId,
       rawInput: input.trim(),
       anchorName,
+      avatarUrl,
+      bio,
       autoMonitor: true,
       status: initialStatus,
       lastError,
@@ -340,8 +354,20 @@ export class MonitorManager {
       })
       room.lastCheckedAt = Date.now()
 
+      let profileChanged = false
       if (info.anchorName && info.anchorName !== room.anchorName) {
         room.anchorName = info.anchorName
+        profileChanged = true
+      }
+      if (info.avatarUrl && info.avatarUrl !== room.avatarUrl) {
+        room.avatarUrl = info.avatarUrl
+        profileChanged = true
+      }
+      if (info.bio !== undefined && info.bio !== room.bio) {
+        room.bio = info.bio
+        profileChanged = true
+      }
+      if (profileChanged) {
         await this.store.saveRooms(this.rooms)
       }
 
