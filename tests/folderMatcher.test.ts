@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { matchFoldersToRooms, normalizeAnchorName } from '../src/main/folderMatcher'
+import {
+  extractSearchKeywords,
+  matchFoldersToRooms,
+  normalizeAnchorName,
+  pickBestSearchCandidate
+} from '../src/main/folderMatcher'
 
 describe('folderMatcher', () => {
   const sampleRooms = [
@@ -51,5 +56,22 @@ describe('folderMatcher', () => {
       matchType: 'room_id'
     })
     expect(result.unmatchedFolders).toEqual(['未知資料夾'])
+  })
+
+  it('extracts progressive fallback search keywords from folder names', () => {
+    expect(extractSearchKeywords('星光小兔💘兔兔🪽')).toEqual([
+      '星光小兔💘兔兔🪽',
+      '星光小兔 兔兔',
+      '兔兔',
+      '星光小兔'
+    ])
+  })
+
+  it('picks the closest matching streamer candidate by normalized similarity', () => {
+    const best = pickBestSearchCandidate('星光小兔💘兔兔🪽', [
+      { roomId: '2000099', anchorName: 'demo小西💘', isLive: false, fansCount: 5000 },
+      { roomId: '1000002', anchorName: '星光小兔💘兔兔🪽', isLive: false, fansCount: 1200 }
+    ])
+    expect(best?.roomId).toBe('1000002')
   })
 })

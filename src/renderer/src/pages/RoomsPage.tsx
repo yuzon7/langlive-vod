@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import {
   Check,
+  ChevronDown,
+  ChevronUp,
   FolderOpen,
   FolderSearch,
   Play,
@@ -72,6 +74,27 @@ function AvatarBadge({
   }
 
   return <div className={`avatar-circle ${statusClass}`}>{initial}</div>
+}
+
+function BioDropdown({ bio }: { bio?: string }) {
+  const [open, setOpen] = useState(false)
+  if (!bio || !bio.trim()) {
+    return null
+  }
+  return (
+    <div className="bio-dropdown">
+      <button
+        type="button"
+        className="bio-toggle"
+        aria-expanded={open}
+        onClick={() => setOpen((prev) => !prev)}
+      >
+        <span>主播簡介</span>
+        {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+      </button>
+      {open && <div className="bio-content">{bio}</div>}
+    </div>
+  )
 }
 
 export function RoomsPage({
@@ -149,6 +172,9 @@ export function RoomsPage({
   }
 
   const handleAddFromSearch = async (item: SearchAnchorResult) => {
+    if (addedRoomIds.has(item.roomId)) {
+      return
+    }
     setAddingRoomId(item.roomId)
     setErrorMsg(null)
     try {
@@ -170,13 +196,21 @@ export function RoomsPage({
       if (!result) {
         return
       }
+      const parts: string[] = []
+      if (result.matched.length > 0) {
+        parts.push(`對應 ${result.matched.length} 位既有主播`)
+      }
+      if (result.added.length > 0) {
+        parts.push(`自動搜尋加入 ${result.added.length} 位新主播`)
+      }
+      if (parts.length === 0) {
+        parts.push('未找到可對應的實況主')
+      }
       const unmatchedHint =
         result.unmatchedFolders.length > 0
-          ? `（另有 ${result.unmatchedFolders.length} 個未配對：${result.unmatchedFolders.slice(0, 3).join('、')}${result.unmatchedFolders.length > 3 ? '…' : ''}）`
+          ? `（另有 ${result.unmatchedFolders.length} 個未找到：${result.unmatchedFolders.slice(0, 3).join('、')}${result.unmatchedFolders.length > 3 ? '…' : ''}）`
           : ''
-      setSyncNotice(
-        `已掃描「${result.scannedDir}」，自動對應 ${result.matched.length} / ${result.totalFolders} 個主播資料夾${unmatchedHint}`
-      )
+      setSyncNotice(`已掃描「${result.scannedDir}」：${parts.join('，')}${unmatchedHint}`)
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : String(err))
     } finally {
@@ -306,18 +340,14 @@ export function RoomsPage({
                       </div>
                     </div>
 
-                    {item.bio && (
-                      <div className="room-bio" title={item.bio}>
-                        {item.bio}
-                      </div>
-                    )}
+                    <BioDropdown bio={item.bio} />
 
                     <div className="row" style={{ justifyContent: 'flex-end' }}>
                       {alreadyAdded ? (
-                        <button type="button" className="btn btn-ghost" disabled>
+                        <span className="btn btn-added-inert" aria-disabled="true">
                           <Check size={14} />
                           已在監控清單
-                        </button>
+                        </span>
                       ) : (
                         <button
                           type="button"
@@ -390,11 +420,7 @@ export function RoomsPage({
                   </label>
                 </div>
 
-                {room.bio && (
-                  <div className="room-bio" title={room.bio}>
-                    {room.bio}
-                  </div>
-                )}
+                <BioDropdown bio={room.bio} />
 
                 {room.lastError ? (
                   <div className="room-progress-bar is-error">

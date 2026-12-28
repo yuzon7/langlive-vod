@@ -108,7 +108,12 @@ export interface WebhookTestResult {
   detail: string
 }
 
-export type FolderMatchType = 'exact_name' | 'name_with_id' | 'room_id' | 'fuzzy_name'
+export type FolderMatchType =
+  | 'exact_name'
+  | 'name_with_id'
+  | 'room_id'
+  | 'fuzzy_name'
+  | 'online_search'
 
 export interface FolderMatchItem {
   folderName: string
@@ -122,5 +127,6 @@ export interface FolderSyncResult {
   scannedDir: string
   totalFolders: number
   matched: FolderMatchItem[]
+  added: FolderMatchItem[]
   unmatchedFolders: string[]
 }

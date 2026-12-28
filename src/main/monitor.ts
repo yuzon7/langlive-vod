@@ -19,7 +19,12 @@ import {
   startFfmpegRecording,
   type RecordingHandle
 } from './ffmpeg'
-import { resolveAnchorOutputFolder, scanAndMatchFolders } from './folderMatcher'
+import {
+  extractSearchKeywords,
+  pickBestSearchCandidate,
+  resolveAnchorOutputFolder,
+  scanAndMatchFolders
+} from './folderMatcher'
 import { fetchLangLiveInfo, parseLangLiveRoomId, searchLangLiveAnchors } from './langlive'
 import { Notifier } from './notifier'
 import type { AppStore } from './store'
@@ -140,7 +145,11 @@ export class MonitorManager {
     return this.getSettings()
   }
 
-  async syncFolders(targetDir?: string, silentIfEmpty = false): Promise<FolderSyncResult> {
+  async syncFolders(
+    targetDir?: string,
+    silentIfEmpty = false,
+    autoDiscover = false
+  ): Promise<FolderSyncResult> {
     const scanDir = (targetDir || this.settings.outputDir).trim()
     const result = await scanAndMatchFolders(scanDir, this.rooms)
 
@@ -153,16 +162,96 @@ export class MonitorManager {
       }
     }
 
+    if (autoDiscover && result.unmatchedFolders.length > 0) {
+      const stillUnmatched: string[] = []
+      const newlyAddedIds: string[] = []
+
+      for (const folderName of result.unmatchedFolders) {
+        const folderPath = join(scanDir, folderName)
+        let best: SearchAnchorResult | null = null
+
+        for (const kw of extractSearchKeywords(folderName)) {
+          try {
+            const hits = await searchLangLiveAnchors(kw, {
+              proxyUrl: this.settings.proxyUrl,
+              cookie: this.settings.cookie
+            })
+            if (hits.length > 0) {
+              best = pickBestSearchCandidate(folderName, hits)
+              if (best) {
+                break
+              }
+            }
+          } catch {
+            // continue to fallback keyword
+          }
+        }
+
+        if (!best) {
+          stillUnmatched.push(folderName)
+          continue
+        }
+
+        const existing = this.rooms.find((r) => r.roomId === best.roomId)
+        if (existing) {
+          if (existing.outputFolder !== folderPath) {
+            existing.outputFolder = folderPath
+            changed = true
+          }
+          result.matched.push({
+            folderName,
+            folderPath,
+            roomId: existing.roomId,
+            anchorName: existing.anchorName,
+            matchType: 'online_search'
+          })
+          continue
+        }
+
+        const newRoom: RoomItem = {
+          id: randomUUID(),
+          roomId: best.roomId,
+          rawInput: `https://www.lang.live/main/${best.roomId}`,
+          anchorName: best.anchorName,
+          avatarUrl: best.avatarUrl,
+          bio: best.bio,
+          autoMonitor: true,
+          outputFolder: folderPath,
+          status: best.isLive ? 'idle' : 'offline',
+          durationSec: 0,
+          fileSizeBytes: 0,
+          lastCheckedAt: Date.now()
+        }
+
+        this.rooms.push(newRoom)
+        newlyAddedIds.push(newRoom.id)
+        changed = true
+        result.added.push({
+          folderName,
+          folderPath,
+          roomId: newRoom.roomId,
+          anchorName: newRoom.anchorName,
+          matchType: 'online_search'
+        })
+      }
+
+      result.unmatchedFolders = stillUnmatched
+
+      for (const id of newlyAddedIds) {
+        void this.checkAndRecordRoom(id, false)
+      }
+    }
+
     if (changed) {
       await this.store.saveRooms(this.rooms)
       this.emitRooms()
     }
 
-    if (!silentIfEmpty || result.matched.length > 0) {
+    if (!silentIfEmpty || result.matched.length > 0 || result.added.length > 0) {
       this.log(
         'info',
         'system',
-        `已掃描資料夾「${scanDir}」：共 ${result.totalFolders} 個子資料夾，自動對應 ${result.matched.length} 位實況主`
+        `已掃描資料夾「${scanDir}」：共 ${result.totalFolders} 個子資料夾，對應 ${result.matched.length} 位既有主播，自動搜尋加入 ${result.added.length} 位新主播`
       )
     }
 

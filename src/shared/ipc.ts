@@ -37,7 +37,7 @@ export interface LangLiveApi {
   toggleMonitor: (id: string, enabled: boolean) => Promise<RoomItem>
   startManualRecord: (id: string) => Promise<RoomItem>
   stopRecord: (id: string) => Promise<RoomItem>
-  syncRoomFolders: (targetDir?: string) => Promise<FolderSyncResult>
+  syncRoomFolders: (targetDir?: string, autoDiscover?: boolean) => Promise<FolderSyncResult>
   searchAnchors: (keyword: string) => Promise<SearchAnchorResult[]>
   getSettings: () => Promise<AppSettings>
   updateSettings: (patch: Partial<AppSettings>) => Promise<AppSettings>

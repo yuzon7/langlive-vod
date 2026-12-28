@@ -5,7 +5,8 @@ import type {
   FolderMatchItem,
   FolderMatchType,
   FolderSyncResult,
-  RoomItem
+  RoomItem,
+  SearchAnchorResult
 } from '../shared/types'
 import { sanitizeFileName } from './ffmpeg'
 
@@ -102,8 +103,85 @@ export function matchFoldersToRooms(
     scannedDir,
     totalFolders: folderNames.length,
     matched,
+    added: [],
     unmatchedFolders
   }
+}
+
+export function extractSearchKeywords(folderName: string): string[] {
+  const candidates: string[] = []
+  const raw = folderName.trim()
+  if (raw) {
+    candidates.push(raw)
+  }
+
+  const cleaned = raw
+    .normalize('NFKC')
+    .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+  if (cleaned && !candidates.includes(cleaned)) {
+    candidates.push(cleaned)
+  }
+
+  const parts = cleaned.split(' ').filter((p) => p.length >= 2)
+  for (const part of parts.reverse()) {
+    if (!candidates.includes(part)) {
+      candidates.push(part)
+    }
+  }
+
+  return candidates
+}
+
+function scoreCandidateName(folderName: string, candidateName: string, fansCount?: number): number {
+  const normFolder = normalizeAnchorName(folderName)
+  const normCand = normalizeAnchorName(candidateName)
+  if (!normFolder || !normCand) {
+    return 0
+  }
+
+  let score = 0
+  if (normCand === normFolder) {
+    score += 1000
+  } else if (normCand.includes(normFolder) || normFolder.includes(normCand)) {
+    score += 500
+  }
+
+  const folderChars = new Set(Array.from(normFolder))
+  let shared = 0
+  for (const ch of folderChars) {
+    if (normCand.includes(ch)) {
+      shared += 1
+    }
+  }
+  score += Math.round((shared / folderChars.size) * 300)
+
+  if (typeof fansCount === 'number' && fansCount > 0) {
+    score += Math.min(20, Math.log10(fansCount + 1) * 4)
+  }
+
+  return score
+}
+
+export function pickBestSearchCandidate(
+  folderName: string,
+  candidates: SearchAnchorResult[]
+): SearchAnchorResult | null {
+  if (candidates.length === 0) {
+    return null
+  }
+  let best: SearchAnchorResult | null = null
+  let bestScore = -1
+  for (const item of candidates) {
+    const score = scoreCandidateName(folderName, item.anchorName, item.fansCount)
+    if (score > bestScore) {
+      bestScore = score
+      best = item
+    }
+  }
+  return bestScore >= 120 ? best : candidates[0] ?? null
 }
 
 export async function scanAndMatchFolders(
@@ -115,6 +193,7 @@ export async function scanAndMatchFolders(
       scannedDir: targetDir,
       totalFolders: 0,
       matched: [],
+      added: [],
       unmatchedFolders: []
     }
   }

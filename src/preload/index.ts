@@ -10,8 +10,8 @@ const langliveApi: LangLiveApi = {
     ipcRenderer.invoke(IPC_CHANNELS.ROOMS_TOGGLE_MONITOR, id, enabled),
   startManualRecord: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.ROOMS_START_MANUAL, id),
   stopRecord: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.ROOMS_STOP, id),
-  syncRoomFolders: (targetDir?: string) =>
-    ipcRenderer.invoke(IPC_CHANNELS.ROOMS_SYNC_FOLDERS, targetDir),
+  syncRoomFolders: (targetDir?: string, autoDiscover?: boolean) =>
+    ipcRenderer.invoke(IPC_CHANNELS.ROOMS_SYNC_FOLDERS, targetDir, autoDiscover),
   searchAnchors: (keyword: string) => ipcRenderer.invoke(IPC_CHANNELS.ROOMS_SEARCH, keyword),
   getSettings: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET),
   updateSettings: (patch: Partial<AppSettings>) =>

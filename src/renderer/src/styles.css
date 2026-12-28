@@ -1020,15 +1020,52 @@ body,
   background: var(--surface-low);
 }
 
-.room-bio {
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: var(--text-muted);
-  white-space: pre-line;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+.bio-dropdown {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-low);
   overflow: hidden;
+}
+
+.bio-toggle {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  padding: 8px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.bio-toggle:hover {
+  color: var(--text);
+  background: var(--surface-hover);
+}
+
+.bio-content {
+  padding: 0 12px 10px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text);
+  white-space: pre-line;
+  word-break: break-word;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+
+.btn-added-inert {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  opacity: 0.72;
+  cursor: default;
+  pointer-events: none;
+  user-select: none;
 }
 
 .search-panel {

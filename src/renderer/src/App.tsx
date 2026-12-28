@@ -202,7 +202,7 @@ export default function App() {
               }
               const updated = await window.langliveApi.updateSettings({ outputDir: picked })
               setSettings(updated)
-              return window.langliveApi.syncRoomFolders(picked)
+              return window.langliveApi.syncRoomFolders(picked, true)
             }}
           />
         )}
@@ -227,7 +227,7 @@ export default function App() {
             }}
             onSelectTheme={handleThemeChange}
             onPickOutputDir={() => window.langliveApi.pickOutputDir()}
-            onSyncFolders={(dir) => window.langliveApi.syncRoomFolders(dir)}
+            onSyncFolders={(dir) => window.langliveApi.syncRoomFolders(dir, true)}
             onTestWebhook={() => window.langliveApi.testWebhook()}
             onRefreshHealth={async () => {
               const h = await window.langliveApi.getSystemHealth()

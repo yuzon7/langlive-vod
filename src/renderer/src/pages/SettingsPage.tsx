@@ -69,8 +69,8 @@ export function SettingsPage({
       setNotice({
         ok: true,
         text:
-          sync.matched.length > 0
-            ? `錄影儲存資料夾已儲存，並自動反推對應 ${sync.matched.length} 位實況主資料夾：${picked}`
+          sync.matched.length > 0 || sync.added.length > 0
+            ? `錄影儲存資料夾已儲存（對應 ${sync.matched.length} 位既有主播，自動搜尋加入 ${sync.added.length} 位新主播）：${picked}`
             : `錄影儲存資料夾已儲存：${picked}`
       })
     } catch (err) {
@@ -87,7 +87,7 @@ export function SettingsPage({
       const sync = await onSyncFolders(form.outputDir)
       setNotice({
         ok: true,
-        text: `已掃描「${sync.scannedDir}」：共 ${sync.totalFolders} 個子資料夾，自動對應 ${sync.matched.length} 位實況主`
+        text: `已掃描「${sync.scannedDir}」：共 ${sync.totalFolders} 個子資料夾，對應 ${sync.matched.length} 位既有主播，自動搜尋加入 ${sync.added.length} 位新主播`
       })
     } catch (err) {
       setNotice({ ok: false, text: err instanceof Error ? err.message : String(err) })
