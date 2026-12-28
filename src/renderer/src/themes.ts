@@ -10,9 +10,16 @@ export interface ThemeMeta {
 
 export const THEME_OPTIONS: ThemeMeta[] = [
   {
+    id: 'dark-sunset',
+    name: '極夜落日',
+    subtitle: '極夜暮霞 · 預設',
+    mode: 'dark',
+    swatches: ['#0e0c12', '#17131e', '#ff8a65']
+  },
+  {
     id: 'warm-creator',
     name: '暖陽奶油白',
-    subtitle: '柔和暖白 · 預設',
+    subtitle: '柔和暖白淺色',
     mode: 'light',
     swatches: ['#fbf8f4', '#ffffff', '#e85d4a']
   },

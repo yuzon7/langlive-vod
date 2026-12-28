@@ -26,7 +26,7 @@ export interface RenameHistoryEntry {
 
 export function createDefaultSettings(): AppSettings {
   return {
-    theme: 'warm-creator',
+    theme: 'dark-sunset',
     outputDir: join(app.getPath('videos'), 'LangLive VOD'),
     format: 'TS',
     autoRemuxToMp4: true,

@@ -39,7 +39,7 @@ function createWindow(startHidden: boolean): BrowserWindow {
     minWidth: 920,
     minHeight: 620,
     show: !startHidden,
-    backgroundColor: '#fbf8f4',
+    backgroundColor: '#0e0c12',
     title: '落日錄播 · LangLive VOD',
     icon: resolveWindowIcon(),
     autoHideMenuBar: true,

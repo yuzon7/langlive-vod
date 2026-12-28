@@ -9,6 +9,7 @@ files:
   - '!scripts/*'
   - '!tests/*'
   - '!docs/*'
+  - '!website/*'
   - '!build/ffmpeg/*'
   - '!DouyinLiveRecorder_v4.0.7/*'
   - '!eslint.config.mjs'

@@ -19,7 +19,7 @@ export default function App() {
     diskWarning: false
   })
 
-  const activeTheme: ThemeId = settings?.theme ?? 'warm-creator'
+  const activeTheme: ThemeId = settings?.theme ?? 'dark-sunset'
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', activeTheme)

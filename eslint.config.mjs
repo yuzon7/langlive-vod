@@ -4,7 +4,7 @@ import tseslint from 'typescript-eslint'
 import reactHooks from 'eslint-plugin-react-hooks'
 
 export default tseslint.config(
-  { ignores: ['dist', 'out', 'node_modules', 'DouyinLiveRecorder_v4.0.7'] },
+  { ignores: ['dist', 'out', 'node_modules', 'DouyinLiveRecorder_v4.0.7', 'website'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

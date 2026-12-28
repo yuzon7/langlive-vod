@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Check,
   ChevronDown,
@@ -44,9 +44,13 @@ const STATUS_LABEL: Record<RoomStatus, string> = {
   error: '連線異常'
 }
 
-function isDirectRoomInput(value: string): boolean {
-  const trimmed = value.trim()
-  return /^\d+$/.test(trimmed) || /lang\.live/i.test(trimmed)
+function normalizeSearchQuery(raw: string): string {
+  const trimmed = raw.trim()
+  const urlMatch = /lang\.live\/(?:room|main)\/(\d+)/i.exec(trimmed)
+  if (urlMatch?.[1]) {
+    return urlMatch[1]
+  }
+  return trimmed
 }
 
 function AvatarBadge({
@@ -111,64 +115,105 @@ export function RoomsPage({
   onPickAndSyncFolders
 }: RoomsPageProps) {
   const [input, setInput] = useState('')
-  const [submitting, setSubmitting] = useState(false)
   const [searching, setSearching] = useState(false)
   const [syncing, setSyncing] = useState(false)
   const [addingRoomId, setAddingRoomId] = useState<string | null>(null)
+  const [dropdownOpen, setDropdownOpen] = useState(false)
   const [searchResults, setSearchResults] = useState<SearchAnchorResult[] | null>(null)
   const [lastSearchKeyword, setLastSearchKeyword] = useState('')
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [syncNotice, setSyncNotice] = useState<string | null>(null)
 
+  const searchWrapRef = useRef<HTMLDivElement | null>(null)
+  const searchSeqRef = useRef(0)
+
   const monitoringCount = rooms.filter((r) => r.autoMonitor).length
   const recordingCount = rooms.filter((r) => r.status === 'recording').length
   const addedRoomIds = new Set(rooms.map((r) => r.roomId))
 
-  const runSearch = async (raw: string) => {
-    const keyword = raw.trim()
+  // Close search dropdown when clicking outside
+  useEffect(() => {
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (
+        searchWrapRef.current &&
+        event.target instanceof Node &&
+        !searchWrapRef.current.contains(event.target)
+      ) {
+        setDropdownOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleOutsideClick)
+    return () => document.removeEventListener('mousedown', handleOutsideClick)
+  }, [])
+
+  // Live debounced dropdown recommendations as user types
+  useEffect(() => {
+    const query = normalizeSearchQuery(input)
+    if (!query) {
+      setSearchResults(null)
+      setDropdownOpen(false)
+      setLastSearchKeyword('')
+      return
+    }
+
+    const seq = ++searchSeqRef.current
+    const timer = window.setTimeout(async () => {
+      setSearching(true)
+      setErrorMsg(null)
+      try {
+        const results = await onSearchAnchors(query)
+        if (seq !== searchSeqRef.current) {
+          return
+        }
+        setSearchResults(results)
+        setLastSearchKeyword(query)
+        setDropdownOpen(true)
+      } catch (err) {
+        if (seq === searchSeqRef.current) {
+          setErrorMsg(err instanceof Error ? err.message : String(err))
+        }
+      } finally {
+        if (seq === searchSeqRef.current) {
+          setSearching(false)
+        }
+      }
+    }, 320)
+
+    return () => window.clearTimeout(timer)
+  }, [input, onSearchAnchors])
+
+  const runSearchNow = async (raw: string) => {
+    const query = normalizeSearchQuery(raw)
     setErrorMsg(null)
     setSyncNotice(null)
-    if (!keyword) {
+    if (!query) {
       setErrorMsg('請輸入中文主播名稱、房間 ID 或浪Live 網址')
       return
     }
+    const seq = ++searchSeqRef.current
     setSearching(true)
     try {
-      const results = await onSearchAnchors(keyword)
+      const results = await onSearchAnchors(query)
+      if (seq !== searchSeqRef.current) {
+        return
+      }
       setSearchResults(results)
-      setLastSearchKeyword(keyword)
+      setLastSearchKeyword(query)
+      setDropdownOpen(true)
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : String(err))
+      if (seq === searchSeqRef.current) {
+        setErrorMsg(err instanceof Error ? err.message : String(err))
+      }
     } finally {
-      setSearching(false)
+      if (seq === searchSeqRef.current) {
+        setSearching(false)
+      }
     }
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    const trimmed = input.trim()
-    setErrorMsg(null)
-    setSyncNotice(null)
-    if (!trimmed) {
-      setErrorMsg('請輸入中文主播名稱、浪Live 網址或純數字房間 ID')
-      return
-    }
-
-    // If user typed Chinese name / non-URL text, automatically run online Chinese search!
-    if (!isDirectRoomInput(trimmed)) {
-      await runSearch(trimmed)
-      return
-    }
-
-    setSubmitting(true)
-    try {
-      await onAddRoom(trimmed)
-      setInput('')
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : String(err))
-    } finally {
-      setSubmitting(false)
-    }
+    await runSearchNow(input)
   }
 
   const handleAddFromSearch = async (item: SearchAnchorResult) => {
@@ -222,42 +267,116 @@ export function RoomsPage({
     <>
       <section className="hero-row" aria-label="搜尋、快速新增與系統狀態">
         <div className="panel-card quick-add-card">
-          <form className="quick-add-form" onSubmit={handleSubmit}>
-            <input
-              className="input-pill"
-              type="text"
-              placeholder="輸入中文主播名稱搜尋，或貼上浪Live 網址／房間 ID"
-              aria-label="搜尋浪Live 主播或輸入網址與房間 ID"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              disabled={submitting || searching}
-            />
-            <button
-              className="btn btn-primary"
-              type="button"
-              disabled={searching || submitting}
-              onClick={() => void runSearch(input)}
-            >
-              <Search size={15} />
-              {searching ? '搜尋中...' : '搜尋主播'}
-            </button>
-            {isDirectRoomInput(input) && (
-              <button className="btn btn-soft" type="submit" disabled={submitting}>
-                <PlusCircle size={15} />
-                {submitting ? '加入中...' : '直接加入'}
+          <div className="search-anchor-wrap" ref={searchWrapRef}>
+            <form className="quick-add-form" onSubmit={handleSubmit}>
+              <input
+                className="input-pill"
+                type="text"
+                placeholder="輸入中文主播名稱或房間 ID 即時推薦搜尋..."
+                aria-label="搜尋浪Live 主播"
+                value={input}
+                onFocus={() => {
+                  if (searchResults !== null) {
+                    setDropdownOpen(true)
+                  }
+                }}
+                onChange={(e) => setInput(e.target.value)}
+              />
+              <button className="btn btn-primary" type="submit" disabled={searching}>
+                <Search size={15} />
+                {searching ? '搜尋中...' : '搜尋主播'}
               </button>
+              <button
+                className="btn btn-ghost"
+                type="button"
+                disabled={syncing}
+                title="選擇既有錄影資料夾，依子資料夾名稱自動反推對應並加入主播"
+                onClick={() => void handleSyncFolders()}
+              >
+                <FolderSearch size={15} />
+                {syncing ? '掃描中...' : '掃描資料夾對應'}
+              </button>
+            </form>
+
+            {dropdownOpen && searchResults !== null && (
+              <div className="search-dropdown" role="listbox" aria-label="推薦搜尋結果">
+                <div className="search-dropdown-head">
+                  <span>
+                    「{lastSearchKeyword}」推薦搜尋結果（共 {searchResults.length} 位）
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    style={{ padding: '4px 10px', fontSize: 12 }}
+                    onClick={() => setDropdownOpen(false)}
+                  >
+                    <X size={13} />
+                    收合
+                  </button>
+                </div>
+
+                {searchResults.length === 0 ? (
+                  <div className="search-dropdown-empty">
+                    找不到符合「{lastSearchKeyword}」的浪Live 主播，請試試其他關鍵字或房間 ID。
+                  </div>
+                ) : (
+                  searchResults.map((item) => {
+                    const alreadyAdded = addedRoomIds.has(item.roomId)
+                    const isAdding = addingRoomId === item.roomId
+                    return (
+                      <div key={item.roomId} className="search-dropdown-item">
+                        <div className="search-dropdown-row">
+                          <div className="room-identity">
+                            <AvatarBadge
+                              name={item.anchorName}
+                              avatarUrl={item.avatarUrl}
+                              statusClass={item.isLive ? 'status-recording' : 'status-idle'}
+                            />
+                            <div style={{ minWidth: 0 }}>
+                              <div className="room-title-row">
+                                <span className="room-name">{item.anchorName}</span>
+                                <span
+                                  className={`status-pill ${item.isLive ? 'status-recording' : 'status-offline'}`}
+                                >
+                                  {item.isLive ? '● 直播中' : '未開播'}
+                                </span>
+                              </div>
+                              <div className="room-id-text">
+                                房間 ID：{item.roomId}
+                                {typeof item.fansCount === 'number' && (
+                                  <> · 粉絲 {item.fansCount.toLocaleString()}</>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          {alreadyAdded ? (
+                            <span className="btn btn-added-inert" aria-disabled="true">
+                              <Check size={14} />
+                              已在監控清單
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn btn-primary"
+                              disabled={isAdding}
+                              onClick={() => void handleAddFromSearch(item)}
+                            >
+                              <PlusCircle size={14} />
+                              {isAdding ? '加入中...' : '加入監控'}
+                            </button>
+                          )}
+                        </div>
+
+                        <BioDropdown bio={item.bio} />
+                      </div>
+                    )
+                  })
+                )}
+              </div>
             )}
-            <button
-              className="btn btn-ghost"
-              type="button"
-              disabled={syncing}
-              title="選擇既有錄影資料夾，依子資料夾名稱自動反推對應主播"
-              onClick={() => void handleSyncFolders()}
-            >
-              <FolderSearch size={15} />
-              {syncing ? '掃描中...' : '掃描資料夾對應'}
-            </button>
-          </form>
+          </div>
+
           {errorMsg && <div className="alert alert-error">{errorMsg}</div>}
           {syncNotice && <div className="alert alert-success">{syncNotice}</div>}
         </div>
@@ -288,89 +407,9 @@ export function RoomsPage({
         </div>
       </section>
 
-      {searchResults !== null && (
-        <section className="panel-card search-panel" aria-label="浪Live 搜尋結果">
-          <div className="row-between" style={{ marginBottom: 12 }}>
-            <div className="section-title" style={{ marginBottom: 0 }}>
-              <Search size={16} />
-              「{lastSearchKeyword}」的搜尋結果（共 {searchResults.length} 位）
-            </div>
-            <button
-              type="button"
-              className="btn btn-ghost"
-              onClick={() => setSearchResults(null)}
-            >
-              <X size={14} />
-              關閉搜尋結果
-            </button>
-          </div>
-
-          {searchResults.length === 0 ? (
-            <div className="empty-state" style={{ padding: '24px 12px' }}>
-              找不到符合「{lastSearchKeyword}」的浪Live 主播，請嘗試換個關鍵字或直接輸入房間 ID。
-            </div>
-          ) : (
-            <div className="search-grid">
-              {searchResults.map((item) => {
-                const alreadyAdded = addedRoomIds.has(item.roomId)
-                const isAdding = addingRoomId === item.roomId
-                return (
-                  <div key={item.roomId} className="search-card">
-                    <div className="room-identity">
-                      <AvatarBadge
-                        name={item.anchorName}
-                        avatarUrl={item.avatarUrl}
-                        statusClass={item.isLive ? 'status-recording' : 'status-idle'}
-                      />
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div className="room-title-row">
-                          <span className="room-name">{item.anchorName}</span>
-                          <span
-                            className={`status-pill ${item.isLive ? 'status-recording' : 'status-offline'}`}
-                          >
-                            {item.isLive ? '● 直播中' : '未開播'}
-                          </span>
-                        </div>
-                        <div className="room-id-text">
-                          房間 ID：{item.roomId}
-                          {typeof item.fansCount === 'number' && (
-                            <> · 粉絲 {item.fansCount.toLocaleString()}</>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <BioDropdown bio={item.bio} />
-
-                    <div className="row" style={{ justifyContent: 'flex-end' }}>
-                      {alreadyAdded ? (
-                        <span className="btn btn-added-inert" aria-disabled="true">
-                          <Check size={14} />
-                          已在監控清單
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn btn-primary"
-                          disabled={isAdding}
-                          onClick={() => void handleAddFromSearch(item)}
-                        >
-                          <PlusCircle size={14} />
-                          {isAdding ? '加入中...' : '加入監控'}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </section>
-      )}
-
       {rooms.length === 0 ? (
         <div className="panel-card empty-state">
-          尚未新增任何浪Live 主播。在上方輸入中文名稱搜尋，或貼上房間網址／純數字房間 ID 加入即可自動錄製。
+          尚未新增任何浪Live 主播。在上方輸入中文名稱或房間 ID 即會展開推薦搜尋清單，點選加入即可自動監控錄製。
         </div>
       ) : (
         <section className="room-grid" aria-label="監控主播清單">

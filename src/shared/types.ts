@@ -1,6 +1,7 @@
 export type VideoFormat = 'TS' | 'MP4' | 'FLV' | 'MKV' | 'MP3' | 'M4A'
 
 export type ThemeId =
+  | 'dark-sunset'
   | 'warm-creator'
   | 'fluent-light'
   | 'github-light'
