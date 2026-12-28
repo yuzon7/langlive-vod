@@ -34,6 +34,7 @@ build/ffmpeg/
 build/.ffmpeg-tmp/
 build/.icon-tmp/
 website/
+.firebase/
 *.exe
 *.mp4
 *.flv

@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto'
 import { existsSync } from 'fs'
-import { readdir, rename } from 'fs/promises'
+import { readdir, rename, stat } from 'fs/promises'
 import { basename, dirname, join } from 'path'
 import type {
   AppSettings,
@@ -43,6 +43,7 @@ export class MonitorManager {
   private rooms: RoomItem[]
   private logs: LogEntry[] = []
   private readonly activeHandles = new Map<string, RecordingHandle>()
+  private readonly pendingRemux = new Set<Promise<void>>()
   private readonly notifier: Notifier
   private pollTimer: NodeJS.Timeout | null = null
   private diskTimer: NodeJS.Timeout | null = null
@@ -88,6 +89,9 @@ export class MonitorManager {
     const stops = Array.from(this.activeHandles.values()).map((handle) => handle.stop())
     await Promise.allSettled(stops)
     this.activeHandles.clear()
+    if (this.pendingRemux.size > 0) {
+      await Promise.allSettled(Array.from(this.pendingRemux))
+    }
   }
 
   isPausedAll(): boolean {
@@ -555,6 +559,7 @@ export class MonitorManager {
       room.outputFolder
     )
 
+    const sessionStartedAt = Date.now()
     const handle = await startFfmpegRecording({
       ffmpegPath,
       streamUrl,
@@ -578,15 +583,19 @@ export class MonitorManager {
       },
       onExit: (code, _signal, stoppedManually) => {
         this.activeHandles.delete(room.id)
-        void this.handleRecordingExit(
+        const task = this.handleRecordingExit(
           room,
           handle,
           code,
           stoppedManually,
           autoRemux,
           deleteTs,
-          ffmpegPath
-        )
+          ffmpegPath,
+          sessionStartedAt
+        ).finally(() => {
+          this.pendingRemux.delete(task)
+        })
+        this.pendingRemux.add(task)
       }
     })
 
@@ -623,7 +632,8 @@ export class MonitorManager {
     stoppedManually: boolean,
     autoRemux: boolean,
     deleteTs: boolean,
-    ffmpegPath: string
+    ffmpegPath: string,
+    sessionStartedAt: number
   ): Promise<void> {
     const cleanExit = stoppedManually || code === 0 || code === 255
 
@@ -633,14 +643,20 @@ export class MonitorManager {
       try {
         if (handle.isSegmented) {
           const files = await readdir(handle.outputFolder)
-          const tsFiles = files.filter((f) => f.toLowerCase().endsWith('.ts'))
-          for (const tsFile of tsFiles) {
-            await remuxTsToMp4(ffmpegPath, join(handle.outputFolder, tsFile), deleteTs)
+          const candidateTs = files.filter((f) => f.toLowerCase().endsWith('.ts'))
+          let converted = 0
+          for (const tsFile of candidateTs) {
+            const fullPath = join(handle.outputFolder, tsFile)
+            const fileStat = await stat(fullPath).catch(() => null)
+            if (fileStat && fileStat.mtimeMs >= sessionStartedAt - 2000) {
+              await remuxTsToMp4(ffmpegPath, fullPath, deleteTs)
+              converted += 1
+            }
           }
           this.log(
             'info',
             'ffmpeg',
-            `${room.anchorName} 分段錄影已完成無損轉檔 MP4（共 ${tsFiles.length} 段）`,
+            `${room.anchorName} 分段錄影已完成無損轉檔 MP4（共 ${converted} 段）`,
             room.roomId
           )
         } else if (existsSync(handle.outputPath)) {
@@ -739,5 +755,7 @@ export class MonitorManager {
       this.logs.length = MAX_LOGS
     }
     this.callbacks.onLogAppended(entry)
+    const iso = new Date(entry.timestamp).toISOString()
+    void this.store.appendLogLine(`[${iso}] [${level.toUpperCase()}] [${scope}] ${message}`)
   }
 }
