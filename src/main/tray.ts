@@ -1,4 +1,6 @@
 import { Menu, Tray, nativeImage, type BrowserWindow } from 'electron'
+import { existsSync } from 'fs'
+import { join } from 'path'
 
 export interface TrayOptions {
   getWindow: () => BrowserWindow | null
@@ -8,18 +10,23 @@ export interface TrayOptions {
 }
 
 function createTrayIcon() {
-  // #16 Dracula purple-pink wave + live REC dot icon
-  const svg =
-    '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 256 256">' +
-    '<defs><linearGradient id="fg16" x1="0" y1="0" x2="1" y2="1">' +
-    '<stop offset="0%" stop-color="#BD93F9"/><stop offset="100%" stop-color="#FF79C6"/>' +
-    '</linearGradient></defs>' +
-    '<rect x="12" y="12" width="232" height="232" rx="52" fill="#282A36" stroke="#44475A" stroke-width="6"/>' +
-    '<path d="M52 152 C82 96, 118 96, 146 152 C172 204, 194 186, 206 144" fill="none" stroke="url(#fg16)" stroke-width="28" stroke-linecap="round"/>' +
-    '<circle cx="176" cy="76" r="24" fill="#FF5555"/>' +
-    '</svg>'
-  const dataUrl = `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`
-  return nativeImage.createFromDataURL(dataUrl)
+  const candidates = [
+    process.resourcesPath ? join(process.resourcesPath, 'icon.ico') : '',
+    process.resourcesPath ? join(process.resourcesPath, 'icon.png') : '',
+    join(process.cwd(), 'build', 'icon.ico'),
+    join(process.cwd(), 'build', 'icon.png')
+  ].filter(Boolean)
+
+  for (const filePath of candidates) {
+    if (existsSync(filePath)) {
+      const img = nativeImage.createFromPath(filePath)
+      if (!img.isEmpty()) {
+        return filePath.endsWith('.ico') ? img : img.resize({ width: 32, height: 32 })
+      }
+    }
+  }
+
+  return nativeImage.createEmpty()
 }
 
 export function createAppTray(options: TrayOptions): Tray {
