@@ -8,7 +8,7 @@
 
 - **官方網站**：https://langlive-vod-b126e.web.app
 - **免安裝版下載（v1.0.0）**：[LangLive-VOD-1.0.0-x64-portable.exe](https://github.com/yuzon7/langlive-vod/releases/download/v1.0.0/LangLive-VOD-1.0.0-x64-portable.exe)
-  - `SHA-256`：`BEDFF05E8050FD5B2B68E2062368D1119CFE437F6EEA72C6064DFE7E35130D82`
+  - `SHA-256`：`8D771D5D4F1A8DAAD7A87679BF50BAEE601CA7C7370656FEF307385E131E8132`
 
 ## 核心特色
 
