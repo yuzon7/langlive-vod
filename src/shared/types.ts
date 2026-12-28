@@ -1,5 +1,19 @@
 export type VideoFormat = 'TS' | 'MP4' | 'FLV' | 'MKV' | 'MP3' | 'M4A'
 
+export type ThemeId =
+  | 'warm-creator'
+  | 'fluent-light'
+  | 'github-light'
+  | 'catppuccin-latte'
+  | 'solarized-light'
+  | 'github-dark'
+  | 'vscode-dark'
+  | 'one-dark-pro'
+  | 'dracula'
+  | 'nord'
+  | 'tokyo-night'
+  | 'catppuccin-mocha'
+
 export type RoomStatus = 'idle' | 'checking' | 'offline' | 'recording' | 'remuxing' | 'error'
 
 export interface RoomItem {
@@ -38,6 +52,7 @@ export interface WebhookConfig {
 }
 
 export interface AppSettings {
+  theme: ThemeId
   outputDir: string
   format: VideoFormat
   autoRemuxToMp4: boolean

@@ -131,8 +131,29 @@ export interface FfmpegCheckResult {
   error?: string
 }
 
+export function resolveFfmpegBinary(configuredPath: string): string {
+  const trimmed = configuredPath.trim()
+  if (trimmed && trimmed.toLowerCase() !== 'ffmpeg' && trimmed.toLowerCase() !== 'auto') {
+    return trimmed
+  }
+
+  const exeName = process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg'
+  const candidates = [
+    process.resourcesPath ? join(process.resourcesPath, 'ffmpeg', exeName) : '',
+    join(process.cwd(), 'build', 'ffmpeg', exeName)
+  ].filter(Boolean)
+
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) {
+      return candidate
+    }
+  }
+
+  return 'ffmpeg'
+}
+
 export function checkFfmpeg(ffmpegPath: string): Promise<FfmpegCheckResult> {
-  const bin = ffmpegPath.trim() || 'ffmpeg'
+  const bin = resolveFfmpegBinary(ffmpegPath)
   return new Promise((resolve) => {
     let stdout = ''
     let stderr = ''
@@ -169,7 +190,7 @@ export function remuxTsToMp4(
   inputTsPath: string,
   deleteSource: boolean
 ): Promise<string> {
-  const bin = ffmpegPath.trim() || 'ffmpeg'
+  const bin = resolveFfmpegBinary(ffmpegPath)
   const outputMp4Path = inputTsPath.replace(/\.ts$/i, '.mp4')
   const args = buildRemuxArgs(inputTsPath, outputMp4Path)
 
@@ -229,7 +250,7 @@ export async function startFfmpegRecording(
     : `${formatTimestampForFile()}_${safeAnchor}.${ext}`
   const outputPath = join(outputFolder, fileName)
 
-  const bin = options.ffmpegPath.trim() || 'ffmpeg'
+  const bin = resolveFfmpegBinary(options.ffmpegPath)
   const args = buildRecordArgs({
     streamUrl: options.streamUrl,
     outputPath,

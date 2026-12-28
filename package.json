@@ -14,7 +14,8 @@
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
     "lint": "eslint .",
     "test": "vitest run",
-    "build:win": "npm run build && electron-builder --win"
+    "prepare:ffmpeg": "node scripts/download-ffmpeg.mjs",
+    "build:win": "npm run prepare:ffmpeg && npm run build && electron-builder --win"
   },
   "dependencies": {
     "lucide-react": "^0.469.0",

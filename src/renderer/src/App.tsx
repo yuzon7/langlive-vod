@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { FolderOpen, HardDrive, Radio, ScrollText, Settings, Video } from 'lucide-react'
-import type { AppSettings, LogEntry, RoomItem, SystemHealth } from '../../shared/types'
+import { FolderOpen, Palette, Radio, ScrollText, Settings } from 'lucide-react'
+import type { AppSettings, LogEntry, RoomItem, SystemHealth, ThemeId } from '../../shared/types'
 import { LogsPage } from './pages/LogsPage'
 import { RoomsPage } from './pages/RoomsPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { THEME_OPTIONS } from './themes'
 
 type TabKey = 'rooms' | 'logs' | 'settings'
 
@@ -17,6 +18,12 @@ export default function App() {
     freeDiskGb: 0,
     diskWarning: false
   })
+
+  const activeTheme: ThemeId = settings?.theme ?? 'warm-creator'
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', activeTheme)
+  }, [activeTheme])
 
   useEffect(() => {
     const api = window.langliveApi
@@ -45,71 +52,87 @@ export default function App() {
     }
   }, [])
 
+  const handleThemeChange = async (nextTheme: ThemeId) => {
+    document.documentElement.setAttribute('data-theme', nextTheme)
+    setSettings((prev) => (prev ? { ...prev, theme: nextTheme } : prev))
+    const updated = await window.langliveApi.updateSettings({ theme: nextTheme })
+    setSettings(updated)
+  }
+
   const recordingCount = rooms.filter((r) => r.status === 'recording').length
   const errorLogCount = logs.filter((l) => l.level === 'error').length
 
   return (
     <div className="app-shell">
-      <aside className="sidebar">
-        <div className="brand">
-          <span className="brand-dot" />
-          <div>
-            <div className="brand-title">LangLive VOD</div>
-            <div className="brand-sub">浪Live 專屬錄製工具</div>
+      <header className="app-header">
+        <div className="header-left">
+          <div className="brand">
+            <span className="brand-icon">
+              <Radio size={20} />
+            </span>
+            <div>
+              <div className="brand-title">LangLive VOD</div>
+              <div className="brand-sub">輕鬆自動備份每一場精彩直播</div>
+            </div>
           </div>
+
+          <nav className="nav-pills" aria-label="主導覽">
+            <button
+              type="button"
+              className={`nav-pill ${tab === 'rooms' ? 'active' : ''}`}
+              onClick={() => setTab('rooms')}
+            >
+              <Radio size={15} />
+              主播監控
+              {recordingCount > 0 && <span className="nav-count">{recordingCount}</span>}
+            </button>
+
+            <button
+              type="button"
+              className={`nav-pill ${tab === 'logs' ? 'active' : ''}`}
+              onClick={() => setTab('logs')}
+            >
+              <ScrollText size={15} />
+              執行日誌
+              {errorLogCount > 0 && <span className="nav-count">{errorLogCount}</span>}
+            </button>
+
+            <button
+              type="button"
+              className={`nav-pill ${tab === 'settings' ? 'active' : ''}`}
+              onClick={() => setTab('settings')}
+            >
+              <Settings size={15} />
+              系統設定
+            </button>
+          </nav>
         </div>
 
-        <nav className="nav-list">
-          <button
-            type="button"
-            className={`nav-btn ${tab === 'rooms' ? 'active' : ''}`}
-            onClick={() => setTab('rooms')}
-          >
-            <span className="nav-left">
-              <Radio size={16} />
-              主播監控
-            </span>
-            {recordingCount > 0 && <span className="nav-badge">{recordingCount}</span>}
-          </button>
-
-          <button
-            type="button"
-            className={`nav-btn ${tab === 'logs' ? 'active' : ''}`}
-            onClick={() => setTab('logs')}
-          >
-            <span className="nav-left">
-              <ScrollText size={16} />
-              即時日誌
-            </span>
-            {errorLogCount > 0 && <span className="nav-badge">{errorLogCount}</span>}
-          </button>
-
-          <button
-            type="button"
-            className={`nav-btn ${tab === 'settings' ? 'active' : ''}`}
-            onClick={() => setTab('settings')}
-          >
-            <span className="nav-left">
-              <Settings size={16} />
-              系統設定
-            </span>
-          </button>
-        </nav>
-      </aside>
-
-      <div className="main-area">
-        <header className="topbar">
-          <div className="health-group">
-            <span className={`health-pill ${health.ffmpegAvailable ? 'ok' : 'bad'}`}>
-              <Video size={13} />
-              {health.ffmpegAvailable ? 'FFmpeg 就緒' : '未偵測到 FFmpeg'}
-            </span>
-            <span className={`health-pill ${health.diskWarning ? 'bad' : 'ok'}`}>
-              <HardDrive size={13} />
-              磁碟剩餘：{health.freeDiskGb} GB
-            </span>
-            <span className="health-pill">錄製中：{recordingCount} 台</span>
-          </div>
+        <div className="header-right">
+          <label className="theme-quick-wrap" title="快速切換系統配色">
+            <Palette size={14} />
+            <select
+              className="theme-quick-select"
+              aria-label="切換系統配色"
+              value={activeTheme}
+              onChange={(e) => void handleThemeChange(e.target.value as ThemeId)}
+            >
+              <optgroup label="淺色主題">
+                {THEME_OPTIONS.filter((t) => t.mode === 'light').map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="深色開發主題">
+                {THEME_OPTIONS.filter((t) => t.mode === 'dark').map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </optgroup>
+            </select>
+          </label>
 
           {settings && (
             <button
@@ -118,61 +141,65 @@ export default function App() {
               onClick={() => void window.langliveApi.openFolder(settings.outputDir)}
             >
               <FolderOpen size={14} />
-              開啟總錄影目錄
+              錄影目錄
             </button>
           )}
-        </header>
 
-        <main className="page-content">
-          {tab === 'rooms' && (
-            <RoomsPage
-              rooms={rooms}
-              defaultOutputDir={settings?.outputDir ?? ''}
-              onAddRoom={async (input) => {
-                await window.langliveApi.addRoom(input)
-              }}
-              onRemoveRoom={(id) => window.langliveApi.removeRoom(id)}
-              onToggleMonitor={async (id, enabled) => {
-                await window.langliveApi.toggleMonitor(id, enabled)
-              }}
-              onStartManual={async (id) => {
-                await window.langliveApi.startManualRecord(id)
-              }}
-              onStopRecord={async (id) => {
-                await window.langliveApi.stopRecord(id)
-              }}
-              onOpenFolder={(path) => window.langliveApi.openFolder(path)}
-            />
-          )}
+          {settings?.minimizeToTray && <span className="tray-pill">系統匣監控中</span>}
+        </div>
+      </header>
 
-          {tab === 'logs' && (
-            <LogsPage
-              logs={logs}
-              onClearLogs={async () => {
-                await window.langliveApi.clearLogs()
-                setLogs([])
-              }}
-            />
-          )}
+      <main className="page-content">
+        {tab === 'rooms' && (
+          <RoomsPage
+            rooms={rooms}
+            health={health}
+            defaultOutputDir={settings?.outputDir ?? ''}
+            onAddRoom={async (input) => {
+              await window.langliveApi.addRoom(input)
+            }}
+            onRemoveRoom={(id) => window.langliveApi.removeRoom(id)}
+            onToggleMonitor={async (id, enabled) => {
+              await window.langliveApi.toggleMonitor(id, enabled)
+            }}
+            onStartManual={async (id) => {
+              await window.langliveApi.startManualRecord(id)
+            }}
+            onStopRecord={async (id) => {
+              await window.langliveApi.stopRecord(id)
+            }}
+            onOpenFolder={(path) => window.langliveApi.openFolder(path)}
+          />
+        )}
 
-          {tab === 'settings' && settings && (
-            <SettingsPage
-              settings={settings}
-              health={health}
-              onSave={async (patch) => {
-                const updated = await window.langliveApi.updateSettings(patch)
-                setSettings(updated)
-              }}
-              onPickOutputDir={() => window.langliveApi.pickOutputDir()}
-              onTestWebhook={() => window.langliveApi.testWebhook()}
-              onRefreshHealth={async () => {
-                const h = await window.langliveApi.getSystemHealth()
-                setHealth(h)
-              }}
-            />
-          )}
-        </main>
-      </div>
+        {tab === 'logs' && (
+          <LogsPage
+            logs={logs}
+            onClearLogs={async () => {
+              await window.langliveApi.clearLogs()
+              setLogs([])
+            }}
+          />
+        )}
+
+        {tab === 'settings' && settings && (
+          <SettingsPage
+            settings={settings}
+            health={health}
+            onSave={async (patch) => {
+              const updated = await window.langliveApi.updateSettings(patch)
+              setSettings(updated)
+            }}
+            onSelectTheme={handleThemeChange}
+            onPickOutputDir={() => window.langliveApi.pickOutputDir()}
+            onTestWebhook={() => window.langliveApi.testWebhook()}
+            onRefreshHealth={async () => {
+              const h = await window.langliveApi.getSystemHealth()
+              setHealth(h)
+            }}
+          />
+        )}
+      </main>
     </div>
   )
 }

@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react'
-import { Bell, FolderOpen, RefreshCw, Save, Send } from 'lucide-react'
+import { Bell, FolderOpen, Palette, RefreshCw, Save, Send } from 'lucide-react'
 import type {
   AppSettings,
   SystemHealth,
+  ThemeId,
   VideoFormat,
   WebhookType
 } from '../../../shared/types'
+import { THEME_OPTIONS } from '../themes'
 
 interface SettingsPageProps {
   settings: AppSettings
   health: SystemHealth
   onSave: (patch: Partial<AppSettings>) => Promise<void>
+  onSelectTheme: (theme: ThemeId) => Promise<void>
   onPickOutputDir: () => Promise<string | null>
   onTestWebhook: () => Promise<{ ok: boolean; detail: string }>
   onRefreshHealth: () => Promise<void>
@@ -22,6 +25,7 @@ export function SettingsPage({
   settings,
   health,
   onSave,
+  onSelectTheme,
   onPickOutputDir,
   onTestWebhook,
   onRefreshHealth
@@ -68,8 +72,42 @@ export function SettingsPage({
         <div className={`alert ${notice.ok ? 'alert-success' : 'alert-error'}`}>{notice.text}</div>
       )}
 
-      <div className="card">
-        <div className="card-title">錄製與輸出設定</div>
+      <div className="panel-card">
+        <div className="section-title">
+          <Palette size={17} />
+          系統外觀與配色（12 款常用軟體／開發主題）
+        </div>
+        <div className="theme-grid">
+          {THEME_OPTIONS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`theme-card ${form.theme === item.id ? 'active' : ''}`}
+              onClick={() => {
+                setForm((prev) => ({ ...prev, theme: item.id }))
+                void onSelectTheme(item.id)
+              }}
+            >
+              <div className="theme-swatches">
+                {item.swatches.map((hex, idx) => (
+                  <span
+                    key={`${item.id}-${idx}`}
+                    className="theme-dot"
+                    style={{ backgroundColor: hex }}
+                  />
+                ))}
+              </div>
+              <div>
+                <div className="theme-card-name">{item.name}</div>
+                <div className="theme-card-sub">{item.subtitle}</div>
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="panel-card">
+        <div className="section-title">錄製與輸出設定</div>
         <div className="form-grid">
           <div className="field field-full">
             <label className="field-label">錄影儲存資料夾</label>
@@ -179,19 +217,19 @@ export function SettingsPage({
         </div>
       </div>
 
-      <div className="card">
-        <div className="card-title">FFmpeg 與網路設定</div>
+      <div className="panel-card">
+        <div className="section-title">FFmpeg 與網路設定</div>
         <div className="form-grid">
           <div className="field field-full">
             <label className="field-label">
-              FFmpeg 執行檔指令或路徑（預設為系統 PATH 中的 ffmpeg）
+              FFmpeg 路徑（留空時自動優先使用軟體內建最新版 FFmpeg，其次系統 PATH）
             </label>
             <div className="row">
               <input
                 className="input"
                 value={form.ffmpegPath}
                 onChange={(e) => setForm({ ...form, ffmpegPath: e.target.value })}
-                placeholder="ffmpeg"
+                placeholder="留空自動偵測內建 FFmpeg"
               />
               <button
                 className="btn btn-ghost"
@@ -202,7 +240,12 @@ export function SettingsPage({
                 重新檢測
               </button>
             </div>
-            <span style={{ fontSize: 12, color: health.ffmpegAvailable ? '#6ee7b7' : '#fda4af' }}>
+            <span
+              style={{
+                fontSize: 12,
+                color: health.ffmpegAvailable ? 'var(--success)' : 'var(--danger)'
+              }}
+            >
               {health.ffmpegAvailable
                 ? `已偵測：${health.ffmpegVersion}`
                 : health.ffmpegError || '尚未偵測到 FFmpeg'}
@@ -231,8 +274,8 @@ export function SettingsPage({
         </div>
       </div>
 
-      <div className="card">
-        <div className="card-title">
+      <div className="panel-card">
+        <div className="section-title">
           <Bell size={16} />
           通知與視窗行為
         </div>

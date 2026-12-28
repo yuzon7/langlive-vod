@@ -14,7 +14,7 @@ export function LogsPage({ logs, onClearLogs }: LogsPageProps) {
   const visibleLogs = filter === 'all' ? logs : logs.filter((item) => item.level === filter)
 
   return (
-    <div className="card">
+    <div className="panel-card">
       <div className="row-between" style={{ marginBottom: 14 }}>
         <div className="row">
           {(['all', 'info', 'warn', 'error'] as const).map((level) => (

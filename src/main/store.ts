@@ -15,6 +15,7 @@ export interface PersistedRoom {
 
 export function createDefaultSettings(): AppSettings {
   return {
+    theme: 'warm-creator',
     outputDir: join(app.getPath('videos'), 'LangLive VOD'),
     format: 'TS',
     autoRemuxToMp4: true,
@@ -23,7 +24,7 @@ export function createDefaultSettings(): AppSettings {
     segmentSeconds: 1800,
     minDiskSpaceGb: 2,
     pollIntervalSec: 30,
-    ffmpegPath: 'ffmpeg',
+    ffmpegPath: '',
     proxyUrl: '',
     cookie: '',
     desktopNotify: true,

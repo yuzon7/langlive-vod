@@ -6,3 +6,5 @@ dist/
 Thumbs.db
 DouyinLiveRecorder_v4.0.7/
 recordings/
+build/ffmpeg/
+build/.ffmpeg-tmp/

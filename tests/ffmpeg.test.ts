@@ -3,6 +3,7 @@ import {
   buildRecordArgs,
   buildRemuxArgs,
   parseFfmpegDurationSeconds,
+  resolveFfmpegBinary,
   sanitizeFileName
 } from '../src/main/ffmpeg'
 
@@ -66,5 +67,9 @@ describe('ffmpeg helpers', () => {
       '+faststart',
       'a.mp4'
     ])
+  })
+
+  it('respects explicit custom ffmpeg path override', () => {
+    expect(resolveFfmpegBinary('C:\\tools\\ffmpeg.exe')).toBe('C:\\tools\\ffmpeg.exe')
   })
 })

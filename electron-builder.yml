@@ -6,27 +6,25 @@ directories:
 files:
   - '!**/.vscode/*'
   - '!src/*'
+  - '!scripts/*'
   - '!tests/*'
   - '!docs/*'
+  - '!build/ffmpeg/*'
   - '!DouyinLiveRecorder_v4.0.7/*'
   - '!eslint.config.mjs'
   - '!vitest.config.ts'
   - '!{tsconfig,tsconfig.*}.json'
   - '!electron.vite.config.ts'
+extraResources:
+  - from: build/ffmpeg
+    to: ffmpeg
+    filter:
+      - ffmpeg.exe
 win:
+  signAndEditExecutable: false
   target:
-    - target: nsis
-      arch:
-        - x64
     - target: portable
       arch:
         - x64
-nsis:
-  artifactName: '${productName}-${version}-${arch}-setup.${ext}'
-  oneClick: false
-  allowToChangeInstallationDirectory: true
-  createDesktopShortcut: true
-  createStartMenuShortcut: true
-  shortcutName: LangLive VOD
 portable:
   artifactName: '${productName}-${version}-${arch}-portable.${ext}'

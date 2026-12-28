@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { FolderOpen, Play, Plus, Radio, Square, Trash2 } from 'lucide-react'
-import type { RoomItem, RoomStatus } from '../../../shared/types'
+import { FolderOpen, Play, PlusCircle, Square, Trash2 } from 'lucide-react'
+import type { RoomItem, RoomStatus, SystemHealth } from '../../../shared/types'
 import { formatBytes, formatDuration } from '../utils/format'
 
 interface RoomsPageProps {
   rooms: RoomItem[]
+  health: SystemHealth
   defaultOutputDir: string
   onAddRoom: (input: string) => Promise<void>
   onRemoveRoom: (id: string) => Promise<void>
@@ -15,16 +16,17 @@ interface RoomsPageProps {
 }
 
 const STATUS_LABEL: Record<RoomStatus, string> = {
-  idle: '待命',
+  idle: '待機監控',
   checking: '檢查開播中',
   offline: '未開播',
   recording: '錄製中',
   remuxing: '無損轉檔 MP4 中',
-  error: '異常'
+  error: '連線異常'
 }
 
 export function RoomsPage({
   rooms,
+  health,
   defaultOutputDir,
   onAddRoom,
   onRemoveRoom,
@@ -36,6 +38,9 @@ export function RoomsPage({
   const [input, setInput] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+
+  const monitoringCount = rooms.filter((r) => r.autoMonitor).length
+  const recordingCount = rooms.filter((r) => r.status === 'recording').length
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -57,114 +62,165 @@ export function RoomsPage({
 
   return (
     <>
-      <div className="card">
-        <div className="card-title">
-          <Radio size={17} />
-          新增浪Live 主播房間
+      <section className="hero-row" aria-label="快速新增與系統狀態">
+        <div className="panel-card quick-add-card">
+          <form className="quick-add-form" onSubmit={handleAdd}>
+            <input
+              className="input-pill"
+              type="text"
+              placeholder="輸入浪Live 網址或房間 ID（例：https://www.lang.live/room/123456）"
+              aria-label="輸入浪Live 網址或房間 ID"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              disabled={submitting}
+            />
+            <button className="btn btn-primary" type="submit" disabled={submitting}>
+              <PlusCircle size={16} />
+              {submitting ? '加入中...' : '新增主播'}
+            </button>
+          </form>
+          {errorMsg && <div className="alert alert-error">{errorMsg}</div>}
         </div>
-        <form className="row" onSubmit={handleAdd}>
-          <input
-            className="input"
-            type="text"
-            placeholder="貼上浪Live 網址（例如 https://www.lang.live/room/123456）或輸入純數字房間 ID"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            disabled={submitting}
-          />
-          <button className="btn btn-primary" type="submit" disabled={submitting}>
-            <Plus size={15} />
-            {submitting ? '加入中...' : '加入清單'}
-          </button>
-        </form>
-        {errorMsg && (
-          <div className="alert alert-error" style={{ marginTop: 10 }}>
-            {errorMsg}
+
+        <div className="metrics-grid">
+          <div className="metric-tile">
+            <span className="metric-label">監控中</span>
+            <span className="metric-value">{monitoringCount} 位</span>
           </div>
-        )}
-      </div>
+          <div className="metric-tile">
+            <span className="metric-label">錄製中</span>
+            <span className={`metric-value ${recordingCount > 0 ? 'danger' : ''}`}>
+              {recordingCount} 路
+            </span>
+          </div>
+          <div className="metric-tile">
+            <span className="metric-label">FFmpeg 狀態</span>
+            <span className={`metric-value ${health.ffmpegAvailable ? 'ok' : 'danger'}`}>
+              {health.ffmpegAvailable ? '就緒' : '缺失'}
+            </span>
+          </div>
+          <div className="metric-tile">
+            <span className="metric-label">剩餘磁碟空間</span>
+            <span className={`metric-value ${health.diskWarning ? 'warn' : ''}`}>
+              {health.freeDiskGb} GB
+            </span>
+          </div>
+        </div>
+      </section>
 
       {rooms.length === 0 ? (
-        <div className="card empty-state">
-          尚未新增任何浪Live 主播。請在上方輸入房間網址或 ID，加入後將自動輪詢開播狀態並錄製。
+        <div className="panel-card empty-state">
+          尚未新增任何浪Live 主播。在上方貼上直播間網址或輸入純數字房間 ID，加入後即可自動偵測開播並錄製。
         </div>
       ) : (
-        <div className="room-list">
+        <section className="room-grid" aria-label="監控主播清單">
           {rooms.map((room) => {
             const isRecording = room.status === 'recording'
             const isBusy = room.status === 'checking' || room.status === 'remuxing'
+            const initial = (room.anchorName.trim()[0] || '#').toUpperCase()
+            const statusText =
+              !room.autoMonitor && (room.status === 'idle' || room.status === 'offline')
+                ? '已暫停'
+                : STATUS_LABEL[room.status]
+
             return (
-              <div key={room.id} className="room-card">
-                <div className="row-between">
-                  <div className="row">
-                    <span className="room-name">{room.anchorName}</span>
-                    <span className={`status-pill status-${room.status}`}>
-                      {STATUS_LABEL[room.status]}
+              <article key={room.id} className="room-card">
+                <div className="room-head">
+                  <div className="room-identity">
+                    <div className={`avatar-circle status-${room.status}`}>{initial}</div>
+                    <div>
+                      <div className="room-title-row">
+                        <span className="room-name">{room.anchorName}</span>
+                        <span className={`status-pill status-${room.status}`}>{statusText}</span>
+                      </div>
+                      <div className="room-id-text">房間 ID：{room.roomId}</div>
+                    </div>
+                  </div>
+
+                  <label className="switch-wrap">
+                    <span>自動監控</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={room.autoMonitor}
+                      aria-label={`${room.anchorName} 自動監控`}
+                      className="switch-btn"
+                      onClick={() => void onToggleMonitor(room.id, !room.autoMonitor)}
+                    >
+                      <span className="switch-knob" />
+                    </button>
+                  </label>
+                </div>
+
+                {room.lastError ? (
+                  <div className="room-progress-bar is-error">
+                    <span>{room.lastError}</span>
+                  </div>
+                ) : isRecording ? (
+                  <div className="room-progress-bar is-recording">
+                    <span>本次錄製進度</span>
+                    <span className="mono-strong">
+                      {formatDuration(room.durationSec)} · {formatBytes(room.fileSizeBytes)}
                     </span>
                   </div>
-
-                  <div className="row">
-                    <label className="toggle-label">
-                      <input
-                        type="checkbox"
-                        checked={room.autoMonitor}
-                        onChange={(e) => void onToggleMonitor(room.id, e.target.checked)}
-                      />
-                      自動監控
-                    </label>
-
-                    {isRecording ? (
-                      <button
-                        className="btn btn-danger"
-                        type="button"
-                        onClick={() => void onStopRecord(room.id)}
-                      >
-                        <Square size={14} />
-                        停止錄製
-                      </button>
-                    ) : (
-                      <button
-                        className="btn btn-primary"
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => void onStartManual(room.id)}
-                      >
-                        <Play size={14} />
-                        立即錄製
-                      </button>
-                    )}
-
-                    <button
-                      className="btn btn-ghost"
-                      type="button"
-                      title="開啟錄影資料夾"
-                      onClick={() => void onOpenFolder(room.outputFolder || defaultOutputDir)}
-                    >
-                      <FolderOpen size={14} />
-                    </button>
-
-                    <button
-                      className="btn btn-ghost"
-                      type="button"
-                      title="移除此主播"
-                      onClick={() => void onRemoveRoom(room.id)}
-                    >
-                      <Trash2 size={14} />
-                    </button>
+                ) : (
+                  <div className="room-progress-bar">
+                    <span>
+                      {room.autoMonitor ? '開播即自動啟動錄製' : '自動偵測已暫停，可隨時手動錄製'}
+                    </span>
+                    <span className="mono-strong">
+                      {room.durationSec > 0
+                        ? `${formatDuration(room.durationSec)} · ${formatBytes(room.fileSizeBytes)}`
+                        : '待機中'}
+                    </span>
                   </div>
-                </div>
+                )}
 
-                <div className="room-meta">
-                  <span>房間 ID：{room.roomId}</span>
-                  <span>錄製時長：{formatDuration(room.durationSec)}</span>
-                  <span>檔案大小：{formatBytes(room.fileSizeBytes)}</span>
-                  {room.currentFile && <span>目前檔案：{room.currentFile}</span>}
-                </div>
+                <div className="room-actions">
+                  {isRecording ? (
+                    <button
+                      className="btn btn-danger btn-grow"
+                      type="button"
+                      onClick={() => void onStopRecord(room.id)}
+                    >
+                      <Square size={15} />
+                      停止錄製
+                    </button>
+                  ) : (
+                    <button
+                      className="btn btn-soft btn-grow"
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void onStartManual(room.id)}
+                    >
+                      <Play size={15} />
+                      立即錄製
+                    </button>
+                  )}
 
-                {room.lastError && <div className="alert alert-error">{room.lastError}</div>}
-              </div>
+                  <button
+                    className="btn btn-ghost"
+                    type="button"
+                    onClick={() => void onOpenFolder(room.outputFolder || defaultOutputDir)}
+                  >
+                    <FolderOpen size={15} />
+                    開啟資料夾
+                  </button>
+
+                  <button
+                    className="btn btn-icon-danger"
+                    type="button"
+                    title="移除此主播"
+                    onClick={() => void onRemoveRoom(room.id)}
+                  >
+                    <Trash2 size={15} />
+                    移除
+                  </button>
+                </div>
+              </article>
             )
           })}
-        </div>
+        </section>
       )}
     </>
   )
