@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { FolderOpen, Play, PlusCircle, Square, Trash2 } from 'lucide-react'
-import type { RoomItem, RoomStatus, SystemHealth } from '../../../shared/types'
+import { FolderOpen, FolderSearch, Play, PlusCircle, Square, Trash2 } from 'lucide-react'
+import type { FolderSyncResult, RoomItem, RoomStatus, SystemHealth } from '../../../shared/types'
 import { formatBytes, formatDuration } from '../utils/format'
 
 interface RoomsPageProps {
@@ -13,6 +13,7 @@ interface RoomsPageProps {
   onStartManual: (id: string) => Promise<void>
   onStopRecord: (id: string) => Promise<void>
   onOpenFolder: (path: string) => Promise<void>
+  onPickAndSyncFolders: () => Promise<FolderSyncResult | null>
 }
 
 const STATUS_LABEL: Record<RoomStatus, string> = {
@@ -33,11 +34,37 @@ export function RoomsPage({
   onToggleMonitor,
   onStartManual,
   onStopRecord,
-  onOpenFolder
+  onOpenFolder,
+  onPickAndSyncFolders
 }: RoomsPageProps) {
   const [input, setInput] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [syncing, setSyncing] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [syncNotice, setSyncNotice] = useState<string | null>(null)
+
+  const handleSyncFolders = async () => {
+    setSyncing(true)
+    setErrorMsg(null)
+    setSyncNotice(null)
+    try {
+      const result = await onPickAndSyncFolders()
+      if (!result) {
+        return
+      }
+      const unmatchedHint =
+        result.unmatchedFolders.length > 0
+          ? `（另有 ${result.unmatchedFolders.length} 個未配對：${result.unmatchedFolders.slice(0, 3).join('、')}${result.unmatchedFolders.length > 3 ? '…' : ''}）`
+          : ''
+      setSyncNotice(
+        `已掃描「${result.scannedDir}」，自動對應 ${result.matched.length} / ${result.totalFolders} 個主播資料夾${unmatchedHint}`
+      )
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err))
+    } finally {
+      setSyncing(false)
+    }
+  }
 
   const monitoringCount = rooms.filter((r) => r.autoMonitor).length
   const recordingCount = rooms.filter((r) => r.status === 'recording').length
@@ -78,8 +105,19 @@ export function RoomsPage({
               <PlusCircle size={16} />
               {submitting ? '加入中...' : '新增主播'}
             </button>
+            <button
+              className="btn btn-ghost"
+              type="button"
+              disabled={syncing}
+              title="選擇既有錄影資料夾，依子資料夾名稱自動反推對應主播"
+              onClick={() => void handleSyncFolders()}
+            >
+              <FolderSearch size={15} />
+              {syncing ? '掃描中...' : '掃描資料夾對應'}
+            </button>
           </form>
           {errorMsg && <div className="alert alert-error">{errorMsg}</div>}
+          {syncNotice && <div className="alert alert-success">{syncNotice}</div>}
         </div>
 
         <div className="metrics-grid">
@@ -133,7 +171,12 @@ export function RoomsPage({
                         <span className="room-name">{room.anchorName}</span>
                         <span className={`status-pill status-${room.status}`}>{statusText}</span>
                       </div>
-                      <div className="room-id-text">房間 ID：{room.roomId}</div>
+                      <div className="room-id-text">
+                        房間 ID：{room.roomId}
+                        {room.outputFolder && (
+                          <> · 資料夾：{room.outputFolder.split(/[\\/]/).filter(Boolean).pop()}</>
+                        )}
+                      </div>
                     </div>
                   </div>
 

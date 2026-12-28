@@ -194,6 +194,15 @@ export default function App() {
               await window.langliveApi.stopRecord(id)
             }}
             onOpenFolder={(path) => window.langliveApi.openFolder(path)}
+            onPickAndSyncFolders={async () => {
+              const picked = await window.langliveApi.pickOutputDir()
+              if (!picked) {
+                return null
+              }
+              const updated = await window.langliveApi.updateSettings({ outputDir: picked })
+              setSettings(updated)
+              return window.langliveApi.syncRoomFolders(picked)
+            }}
           />
         )}
 
@@ -217,6 +226,7 @@ export default function App() {
             }}
             onSelectTheme={handleThemeChange}
             onPickOutputDir={() => window.langliveApi.pickOutputDir()}
+            onSyncFolders={(dir) => window.langliveApi.syncRoomFolders(dir)}
             onTestWebhook={() => window.langliveApi.testWebhook()}
             onRefreshHealth={async () => {
               const h = await window.langliveApi.getSystemHealth()

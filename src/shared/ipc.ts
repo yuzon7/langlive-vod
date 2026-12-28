@@ -1,5 +1,6 @@
 import type {
   AppSettings,
+  FolderSyncResult,
   LogEntry,
   RoomItem,
   SystemHealth,
@@ -13,6 +14,7 @@ export const IPC_CHANNELS = {
   ROOMS_TOGGLE_MONITOR: 'rooms:toggleMonitor',
   ROOMS_START_MANUAL: 'rooms:startManual',
   ROOMS_STOP: 'rooms:stop',
+  ROOMS_SYNC_FOLDERS: 'rooms:syncFolders',
   SETTINGS_GET: 'settings:get',
   SETTINGS_UPDATE: 'settings:update',
   SETTINGS_PICK_OUTPUT_DIR: 'settings:pickOutputDir',
@@ -33,6 +35,7 @@ export interface LangLiveApi {
   toggleMonitor: (id: string, enabled: boolean) => Promise<RoomItem>
   startManualRecord: (id: string) => Promise<RoomItem>
   stopRecord: (id: string) => Promise<RoomItem>
+  syncRoomFolders: (targetDir?: string) => Promise<FolderSyncResult>
   getSettings: () => Promise<AppSettings>
   updateSettings: (patch: Partial<AppSettings>) => Promise<AppSettings>
   pickOutputDir: () => Promise<string | null>

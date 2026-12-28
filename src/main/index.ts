@@ -81,6 +81,9 @@ function registerIpcHandlers(manager: MonitorManager): void {
   )
   ipcMain.handle(IPC_CHANNELS.ROOMS_START_MANUAL, (_e, id: string) => manager.startManualRecord(id))
   ipcMain.handle(IPC_CHANNELS.ROOMS_STOP, (_e, id: string) => manager.stopRecord(id))
+  ipcMain.handle(IPC_CHANNELS.ROOMS_SYNC_FOLDERS, (_e, targetDir?: string) =>
+    manager.syncFolders(targetDir)
+  )
 
   ipcMain.handle(IPC_CHANNELS.SETTINGS_GET, () => manager.getSettings())
   ipcMain.handle(IPC_CHANNELS.SETTINGS_UPDATE, async (_e, patch: Partial<AppSettings>) => {

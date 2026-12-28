@@ -94,3 +94,20 @@ export interface WebhookTestResult {
   ok: boolean
   detail: string
 }
+
+export type FolderMatchType = 'exact_name' | 'name_with_id' | 'room_id' | 'fuzzy_name'
+
+export interface FolderMatchItem {
+  folderName: string
+  folderPath: string
+  roomId: string
+  anchorName: string
+  matchType: FolderMatchType
+}
+
+export interface FolderSyncResult {
+  scannedDir: string
+  totalFolders: number
+  matched: FolderMatchItem[]
+  unmatchedFolders: string[]
+}

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Bell, FolderOpen, Palette, RefreshCw, Save, Send } from 'lucide-react'
+import { Bell, FolderOpen, FolderSearch, Palette, RefreshCw, Save, Send } from 'lucide-react'
 import type {
   AppSettings,
+  FolderSyncResult,
   SystemHealth,
   ThemeId,
   VideoFormat,
@@ -15,6 +16,7 @@ interface SettingsPageProps {
   onSave: (patch: Partial<AppSettings>) => Promise<void>
   onSelectTheme: (theme: ThemeId) => Promise<void>
   onPickOutputDir: () => Promise<string | null>
+  onSyncFolders: (dir?: string) => Promise<FolderSyncResult>
   onTestWebhook: () => Promise<{ ok: boolean; detail: string }>
   onRefreshHealth: () => Promise<void>
 }
@@ -27,6 +29,7 @@ export function SettingsPage({
   onSave,
   onSelectTheme,
   onPickOutputDir,
+  onSyncFolders,
   onTestWebhook,
   onRefreshHealth
 }: SettingsPageProps) {
@@ -62,7 +65,30 @@ export function SettingsPage({
     setNotice(null)
     try {
       await onSave({ outputDir: picked })
-      setNotice({ ok: true, text: `錄影儲存資料夾已儲存：${picked}` })
+      const sync = await onSyncFolders(picked)
+      setNotice({
+        ok: true,
+        text:
+          sync.matched.length > 0
+            ? `錄影儲存資料夾已儲存，並自動反推對應 ${sync.matched.length} 位實況主資料夾：${picked}`
+            : `錄影儲存資料夾已儲存：${picked}`
+      })
+    } catch (err) {
+      setNotice({ ok: false, text: err instanceof Error ? err.message : String(err) })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleManualSyncFolders = async () => {
+    setSaving(true)
+    setNotice(null)
+    try {
+      const sync = await onSyncFolders(form.outputDir)
+      setNotice({
+        ok: true,
+        text: `已掃描「${sync.scannedDir}」：共 ${sync.totalFolders} 個子資料夾，自動對應 ${sync.matched.length} 位實況主`
+      })
     } catch (err) {
       setNotice({ ok: false, text: err instanceof Error ? err.message : String(err) })
     } finally {
@@ -131,6 +157,15 @@ export function SettingsPage({
               <button className="btn btn-ghost" type="button" onClick={() => void handleBrowse()}>
                 <FolderOpen size={14} />
                 選擇資料夾
+              </button>
+              <button
+                className="btn btn-ghost"
+                type="button"
+                disabled={saving}
+                onClick={() => void handleManualSyncFolders()}
+              >
+                <FolderSearch size={14} />
+                掃描對應主播
               </button>
             </div>
           </div>

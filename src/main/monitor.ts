@@ -4,6 +4,7 @@ import { readdir } from 'fs/promises'
 import { join } from 'path'
 import type {
   AppSettings,
+  FolderSyncResult,
   LogEntry,
   LogLevel,
   LogScope,
@@ -17,6 +18,7 @@ import {
   startFfmpegRecording,
   type RecordingHandle
 } from './ffmpeg'
+import { resolveAnchorOutputFolder, scanAndMatchFolders } from './folderMatcher'
 import { fetchLangLiveInfo, parseLangLiveRoomId } from './langlive'
 import { Notifier } from './notifier'
 import type { AppStore } from './store'
@@ -58,6 +60,7 @@ export class MonitorManager {
 
   async start(): Promise<void> {
     await this.refreshHealth()
+    await this.syncFolders(this.settings.outputDir, true)
     this.schedulePolling()
     this.diskTimer = setInterval(() => {
       void this.refreshHealth().then(() => this.enforceDiskGuard())
@@ -116,6 +119,7 @@ export class MonitorManager {
 
   async updateSettings(patch: Partial<AppSettings>): Promise<AppSettings> {
     const prevPoll = this.settings.pollIntervalSec
+    const prevOutputDir = this.settings.outputDir
     this.settings = {
       ...this.settings,
       ...patch,
@@ -127,9 +131,41 @@ export class MonitorManager {
     if (this.settings.pollIntervalSec !== prevPoll) {
       this.schedulePolling()
     }
+    if (patch.outputDir !== undefined && this.settings.outputDir !== prevOutputDir) {
+      await this.syncFolders(this.settings.outputDir, true)
+    }
     await this.refreshHealth()
     this.log('info', 'system', '系統設定已儲存')
     return this.getSettings()
+  }
+
+  async syncFolders(targetDir?: string, silentIfEmpty = false): Promise<FolderSyncResult> {
+    const scanDir = (targetDir || this.settings.outputDir).trim()
+    const result = await scanAndMatchFolders(scanDir, this.rooms)
+
+    let changed = false
+    for (const match of result.matched) {
+      const room = this.rooms.find((r) => r.roomId === match.roomId)
+      if (room && room.outputFolder !== match.folderPath) {
+        room.outputFolder = match.folderPath
+        changed = true
+      }
+    }
+
+    if (changed) {
+      await this.store.saveRooms(this.rooms)
+      this.emitRooms()
+    }
+
+    if (!silentIfEmpty || result.matched.length > 0) {
+      this.log(
+        'info',
+        'system',
+        `已掃描資料夾「${scanDir}」：共 ${result.totalFolders} 個子資料夾，自動對應 ${result.matched.length} 位實況主`
+      )
+    }
+
+    return result
   }
 
   async testWebhook() {
@@ -336,11 +372,18 @@ export class MonitorManager {
     const autoRemux = this.settings.autoRemuxToMp4 && format === 'TS'
     const deleteTs = this.settings.deleteTsAfterRemux
     const ffmpegPath = this.settings.ffmpegPath
+    const resolvedFolder = await resolveAnchorOutputFolder(
+      this.settings.outputDir,
+      room.anchorName,
+      room.roomId,
+      room.outputFolder
+    )
 
     const handle = await startFfmpegRecording({
       ffmpegPath,
       streamUrl,
       outputDir: this.settings.outputDir,
+      outputFolder: resolvedFolder,
       anchorName: room.anchorName,
       roomId: room.roomId,
       format,

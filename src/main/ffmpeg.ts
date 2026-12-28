@@ -225,6 +225,7 @@ export interface StartRecordingOptions {
   ffmpegPath: string
   streamUrl: string
   outputDir: string
+  outputFolder?: string
   anchorName: string
   roomId: string
   format: VideoFormat
@@ -240,7 +241,8 @@ export async function startFfmpegRecording(
   options: StartRecordingOptions
 ): Promise<RecordingHandle> {
   const safeAnchor = sanitizeFileName(options.anchorName)
-  const outputFolder = join(options.outputDir, `${safeAnchor}_${options.roomId}`)
+  const outputFolder =
+    options.outputFolder?.trim() || join(options.outputDir, `${safeAnchor}_${options.roomId}`)
   await mkdir(outputFolder, { recursive: true })
 
   const ext = formatExtension(options.format)
