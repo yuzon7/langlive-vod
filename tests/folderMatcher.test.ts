@@ -67,11 +67,32 @@ describe('folderMatcher', () => {
     ])
   })
 
-  it('picks the closest matching streamer candidate by normalized similarity', () => {
+  it('picks the closest matching streamer candidate by normalized similarity and rejects weak hits', () => {
     const best = pickBestSearchCandidate('星光小兔💘兔兔🪽', [
       { roomId: '2000099', anchorName: 'demo小西💘', isLive: false, fansCount: 5000 },
       { roomId: '1000002', anchorName: '星光小兔💘兔兔🪽', isLive: false, fansCount: 1200 }
     ])
     expect(best?.roomId).toBe('1000002')
+
+    const weakOnly = pickBestSearchCandidate('星光小兔💘兔兔🪽', [
+      { roomId: '2000099', anchorName: 'demo小西💘', isLive: false, fansCount: 5000 }
+    ])
+    expect(weakOnly).toBeNull()
+  })
+
+  it('matches renamed streamer folder using hidden rename history or shared segment', () => {
+    const rooms = [{ roomId: '1000002', anchorName: '生日月🥳兔兔🪽' }]
+    const bySegment = matchFoldersToRooms('/recordings/langlive', ['星光小兔💘兔兔🪽'], rooms)
+    expect(bySegment.matched).toHaveLength(1)
+    expect(bySegment.matched[0]?.roomId).toBe('1000002')
+
+    const byHistory = matchFoldersToRooms(
+      '/recordings/langlive',
+      ['完全不同的舊名字'],
+      rooms,
+      [{ roomId: '1000002', oldFolderName: '完全不同的舊名字', newFolderName: '生日月🥳兔兔🪽' }]
+    )
+    expect(byHistory.matched).toHaveLength(1)
+    expect(byHistory.matched[0]?.roomId).toBe('1000002')
   })
 })

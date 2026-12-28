@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto'
 import { existsSync } from 'fs'
-import { readdir } from 'fs/promises'
-import { join } from 'path'
+import { readdir, rename } from 'fs/promises'
+import { basename, dirname, join } from 'path'
 import type {
   AppSettings,
   FolderSyncResult,
@@ -16,6 +16,7 @@ import { getFreeDiskSpaceGb, isDiskSpaceSufficient } from './disk'
 import {
   checkFfmpeg,
   remuxTsToMp4,
+  sanitizeFileName,
   startFfmpegRecording,
   type RecordingHandle
 } from './ffmpeg'
@@ -145,20 +146,69 @@ export class MonitorManager {
     return this.getSettings()
   }
 
+  private async renameFolderToLatestAnchorName(room: RoomItem): Promise<boolean> {
+    if (
+      !room.outputFolder ||
+      this.activeHandles.has(room.id) ||
+      room.status === 'recording' ||
+      room.status === 'remuxing' ||
+      !existsSync(room.outputFolder)
+    ) {
+      return false
+    }
+
+    const oldFolderPath = room.outputFolder
+    const oldFolderName = basename(oldFolderPath)
+    const desiredFolderName = sanitizeFileName(room.anchorName)
+    if (!desiredFolderName || desiredFolderName === oldFolderName) {
+      return false
+    }
+
+    const newFolderPath = join(dirname(oldFolderPath), desiredFolderName)
+    if (existsSync(newFolderPath)) {
+      return false
+    }
+
+    try {
+      await rename(oldFolderPath, newFolderPath)
+      room.outputFolder = newFolderPath
+      await this.store.appendRenameHistory({
+        roomId: room.roomId,
+        oldFolderName,
+        newFolderName: desiredFolderName,
+        oldFolderPath,
+        newFolderPath,
+        renamedAt: Date.now()
+      })
+      return true
+    } catch {
+      return false
+    }
+  }
+
   async syncFolders(
     targetDir?: string,
     silentIfEmpty = false,
     autoDiscover = false
   ): Promise<FolderSyncResult> {
     const scanDir = (targetDir || this.settings.outputDir).trim()
-    const result = await scanAndMatchFolders(scanDir, this.rooms)
+    const renameHistory = await this.store.loadRenameHistory()
+    const result = await scanAndMatchFolders(scanDir, this.rooms, renameHistory)
 
     let changed = false
     for (const match of result.matched) {
       const room = this.rooms.find((r) => r.roomId === match.roomId)
-      if (room && room.outputFolder !== match.folderPath) {
-        room.outputFolder = match.folderPath
-        changed = true
+      if (room) {
+        if (room.outputFolder !== match.folderPath) {
+          room.outputFolder = match.folderPath
+          changed = true
+        }
+        const renamed = await this.renameFolderToLatestAnchorName(room)
+        if (renamed) {
+          match.folderPath = room.outputFolder ?? match.folderPath
+          match.folderName = basename(match.folderPath)
+          changed = true
+        }
       }
     }
 
@@ -198,9 +248,14 @@ export class MonitorManager {
             existing.outputFolder = folderPath
             changed = true
           }
+          const renamed = await this.renameFolderToLatestAnchorName(existing)
+          const finalPath = renamed && existing.outputFolder ? existing.outputFolder : folderPath
+          if (renamed) {
+            changed = true
+          }
           result.matched.push({
-            folderName,
-            folderPath,
+            folderName: basename(finalPath),
+            folderPath: finalPath,
             roomId: existing.roomId,
             anchorName: existing.anchorName,
             matchType: 'online_search'
@@ -223,12 +278,15 @@ export class MonitorManager {
           lastCheckedAt: Date.now()
         }
 
+        await this.renameFolderToLatestAnchorName(newRoom)
+        const finalPath = newRoom.outputFolder ?? folderPath
+
         this.rooms.push(newRoom)
         newlyAddedIds.push(newRoom.id)
         changed = true
         result.added.push({
-          folderName,
-          folderPath,
+          folderName: basename(finalPath),
+          folderPath: finalPath,
           roomId: newRoom.roomId,
           anchorName: newRoom.anchorName,
           matchType: 'online_search'
@@ -454,6 +512,9 @@ export class MonitorManager {
       }
       if (info.bio !== undefined && info.bio !== room.bio) {
         room.bio = info.bio
+        profileChanged = true
+      }
+      if (await this.renameFolderToLatestAnchorName(room)) {
         profileChanged = true
       }
       if (profileChanged) {

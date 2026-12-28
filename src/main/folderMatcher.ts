@@ -10,6 +10,12 @@ import type {
 } from '../shared/types'
 import { sanitizeFileName } from './ffmpeg'
 
+export interface FolderRenameHint {
+  roomId: string
+  oldFolderName: string
+  newFolderName: string
+}
+
 export function normalizeAnchorName(name: string): string {
   return name
     .normalize('NFKC')
@@ -21,7 +27,8 @@ export function normalizeAnchorName(name: string): string {
 function findRoomMatch(
   folderName: string,
   rooms: Pick<RoomItem, 'roomId' | 'anchorName'>[],
-  claimedRoomIds: Set<string>
+  claimedRoomIds: Set<string>,
+  renameHints: FolderRenameHint[] = []
 ): { room: Pick<RoomItem, 'roomId' | 'anchorName'>; matchType: FolderMatchType } | null {
   const lowerFolder = folderName.trim().toLowerCase()
   if (!lowerFolder) {
@@ -29,6 +36,21 @@ function findRoomMatch(
   }
 
   const available = rooms.filter((r) => !claimedRoomIds.has(r.roomId))
+
+  // 0. Hidden rename history match (recognizes previous folder names after streamer renamed)
+  for (let i = renameHints.length - 1; i >= 0; i -= 1) {
+    const hint = renameHints[i]
+    if (!hint) continue
+    if (
+      hint.oldFolderName.trim().toLowerCase() === lowerFolder ||
+      hint.newFolderName.trim().toLowerCase() === lowerFolder
+    ) {
+      const room = available.find((r) => r.roomId === hint.roomId)
+      if (room) {
+        return { room, matchType: 'exact_name' }
+      }
+    }
+  }
 
   // 1. Exact anchor name match (raw or sanitized)
   for (const room of available) {
@@ -55,8 +77,13 @@ function findRoomMatch(
     }
   }
 
-  // 4. Normalized fuzzy match (ignoring emojis, spaces, punctuation)
+  // 4. Normalized fuzzy match (full normalized or shared 2+ char segment)
   const normFolder = normalizeAnchorName(folderName)
+  const folderSegments = extractSearchKeywords(folderName)
+    .slice(1)
+    .map((s) => normalizeAnchorName(s))
+    .filter((s) => s.length >= 2)
+
   if (normFolder.length >= 2) {
     for (const room of available) {
       const normAnchor = normalizeAnchorName(room.anchorName)
@@ -64,7 +91,8 @@ function findRoomMatch(
         normAnchor.length >= 2 &&
         (normFolder === normAnchor ||
           normFolder.includes(normAnchor) ||
-          normAnchor.includes(normFolder))
+          normAnchor.includes(normFolder) ||
+          folderSegments.some((seg) => normAnchor.includes(seg)))
       ) {
         return { room, matchType: 'fuzzy_name' }
       }
@@ -77,14 +105,15 @@ function findRoomMatch(
 export function matchFoldersToRooms(
   scannedDir: string,
   folderNames: string[],
-  rooms: Pick<RoomItem, 'roomId' | 'anchorName'>[]
+  rooms: Pick<RoomItem, 'roomId' | 'anchorName'>[],
+  renameHints: FolderRenameHint[] = []
 ): FolderSyncResult {
   const matched: FolderMatchItem[] = []
   const unmatchedFolders: string[] = []
   const claimedRoomIds = new Set<string>()
 
   for (const folderName of folderNames) {
-    const hit = findRoomMatch(folderName, rooms, claimedRoomIds)
+    const hit = findRoomMatch(folderName, rooms, claimedRoomIds, renameHints)
     if (hit) {
       claimedRoomIds.add(hit.room.roomId)
       matched.push({
@@ -181,12 +210,13 @@ export function pickBestSearchCandidate(
       best = item
     }
   }
-  return bestScore >= 120 ? best : candidates[0] ?? null
+  return bestScore >= 240 ? best : null
 }
 
 export async function scanAndMatchFolders(
   targetDir: string,
-  rooms: Pick<RoomItem, 'roomId' | 'anchorName'>[]
+  rooms: Pick<RoomItem, 'roomId' | 'anchorName'>[],
+  renameHints: FolderRenameHint[] = []
 ): Promise<FolderSyncResult> {
   if (!targetDir || !existsSync(targetDir)) {
     return {
@@ -204,7 +234,7 @@ export async function scanAndMatchFolders(
     .map((entry) => entry.name)
     .sort((a, b) => a.localeCompare(b))
 
-  return matchFoldersToRooms(targetDir, folderNames, rooms)
+  return matchFoldersToRooms(targetDir, folderNames, rooms, renameHints)
 }
 
 export async function resolveAnchorOutputFolder(

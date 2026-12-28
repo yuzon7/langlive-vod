@@ -15,6 +15,15 @@ export interface PersistedRoom {
   outputFolder?: string
 }
 
+export interface RenameHistoryEntry {
+  roomId: string
+  oldFolderName: string
+  newFolderName: string
+  oldFolderPath: string
+  newFolderPath: string
+  renamedAt: number
+}
+
 export function createDefaultSettings(): AppSettings {
   return {
     theme: 'warm-creator',
@@ -52,11 +61,13 @@ export class AppStore {
   private readonly dir: string
   private readonly settingsPath: string
   private readonly roomsPath: string
+  private readonly renameHistoryPath: string
 
   constructor() {
     this.dir = join(app.getPath('userData'), 'data')
     this.settingsPath = join(this.dir, 'settings.json')
     this.roomsPath = join(this.dir, 'rooms.json')
+    this.renameHistoryPath = join(this.dir, '.rename-history.json')
   }
 
   async init(): Promise<{ settings: AppSettings; rooms: RoomItem[] }> {
@@ -127,5 +138,25 @@ export class AppStore {
       outputFolder: room.outputFolder
     }))
     await writeJsonAtomic(this.roomsPath, payload)
+  }
+
+  async loadRenameHistory(): Promise<RenameHistoryEntry[]> {
+    if (!existsSync(this.renameHistoryPath)) {
+      return []
+    }
+    try {
+      const raw = await readFile(this.renameHistoryPath, 'utf8')
+      const parsed = JSON.parse(raw)
+      return Array.isArray(parsed) ? (parsed as RenameHistoryEntry[]) : []
+    } catch {
+      return []
+    }
+  }
+
+  async appendRenameHistory(entry: RenameHistoryEntry): Promise<void> {
+    await mkdir(this.dir, { recursive: true })
+    const history = await this.loadRenameHistory()
+    history.push(entry)
+    await writeJsonAtomic(this.renameHistoryPath, history.slice(-1000))
   }
 }
