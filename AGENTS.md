@@ -4,7 +4,6 @@
 - 浪Live API（`https://api.lang.live/langweb/v1/room/liveinfo?room_id={room_id}`）與 FFmpeg 拉流皆需帶入 `referer: https://www.lang.live`，否則可能遭串流節點拒絕。
 - 停止 FFmpeg 錄製時，必須先向子行程 `stdin` 寫入 `q\n` 進行優雅結束，避免 MP4/TS 尾部索引損毀；逾時 6 秒才送出 `SIGTERM`。
 - FFmpeg 透過 `scripts/download-ffmpeg.mjs` 於打包前自動下載官方最新版 Windows Essentials 並打包至免安裝套件 `resources/ffmpeg/ffmpeg.exe`（`build/ffmpeg/` 列於 `.gitignore`，不提交進 Git）；執行時依序偵測「設定頁自訂路徑 → 內建 FFmpeg → 系統 `PATH`」。
-- `DouyinLiveRecorder_v4.0.7/` 僅為本機參考目錄，已列於 `.gitignore`，切勿納入 Git 版本控制。
 
 ## 關鍵檔案路徑
 - `src/shared/types.ts`：主行程與前端共享資料型別
@@ -21,4 +20,3 @@
 - `src/renderer/src/themes.ts`：12 款常用軟體／開發者系統配色定義
 - `scripts/download-ffmpeg.mjs`：打包前自動下載官方最新版 Windows FFmpeg 腳本
 - `docs/specs/langlive-vod.md`：產品規格書
-- `PROGRESS.md`：專案交接與進度追蹤檔
