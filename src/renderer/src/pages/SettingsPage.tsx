@@ -35,8 +35,8 @@ export function SettingsPage({
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null)
 
   useEffect(() => {
-    setForm(settings)
-  }, [settings])
+    setForm((prev) => ({ ...prev, theme: settings.theme }))
+  }, [settings.theme])
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -54,8 +54,19 @@ export function SettingsPage({
 
   const handleBrowse = async () => {
     const picked = await onPickOutputDir()
-    if (picked) {
-      setForm((prev) => ({ ...prev, outputDir: picked }))
+    if (!picked) {
+      return
+    }
+    setForm((prev) => ({ ...prev, outputDir: picked }))
+    setSaving(true)
+    setNotice(null)
+    try {
+      await onSave({ outputDir: picked })
+      setNotice({ ok: true, text: `錄影儲存資料夾已儲存：${picked}` })
+    } catch (err) {
+      setNotice({ ok: false, text: err instanceof Error ? err.message : String(err) })
+    } finally {
+      setSaving(false)
     }
   }
 

@@ -91,9 +91,13 @@ function registerIpcHandlers(manager: MonitorManager): void {
     return updated
   })
   ipcMain.handle(IPC_CHANNELS.SETTINGS_PICK_OUTPUT_DIR, async () => {
-    const res = await dialog.showOpenDialog({
+    const options: Electron.OpenDialogOptions = {
+      defaultPath: manager.getSettings().outputDir || undefined,
       properties: ['openDirectory', 'createDirectory']
-    })
+    }
+    const res = mainWindow
+      ? await dialog.showOpenDialog(mainWindow, options)
+      : await dialog.showOpenDialog(options)
     if (res.canceled || res.filePaths.length === 0) {
       return null
     }
