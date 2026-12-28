@@ -1,7 +1,9 @@
-import { app, BrowserWindow, dialog, ipcMain, shell, type Tray } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, shell, type Tray } from 'electron'
+import { existsSync } from 'fs'
 import { join } from 'path'
 import { IPC_CHANNELS } from '../shared/ipc'
 import type { AppSettings } from '../shared/types'
+import { applyLaunchAtLogin } from './autolaunch'
 import { MonitorManager } from './monitor'
 import { AppStore } from './store'
 import { createAppTray } from './tray'
@@ -17,14 +19,29 @@ function sendToWindow(channel: string, payload: unknown): void {
   }
 }
 
-function createWindow(): BrowserWindow {
+function resolveWindowIcon() {
+  const candidates = [
+    process.resourcesPath ? join(process.resourcesPath, 'icon.png') : '',
+    join(process.cwd(), 'build', 'icon.png')
+  ].filter(Boolean)
+  for (const p of candidates) {
+    if (existsSync(p)) {
+      return nativeImage.createFromPath(p)
+    }
+  }
+  return undefined
+}
+
+function createWindow(startHidden: boolean): BrowserWindow {
   const win = new BrowserWindow({
     width: 1120,
     height: 760,
     minWidth: 920,
     minHeight: 620,
-    backgroundColor: '#0f172a',
-    title: 'LangLive VOD',
+    show: !startHidden,
+    backgroundColor: '#fbf8f4',
+    title: '落日錄播 · LangLive VOD',
+    icon: resolveWindowIcon(),
     autoHideMenuBar: true,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -66,9 +83,13 @@ function registerIpcHandlers(manager: MonitorManager): void {
   ipcMain.handle(IPC_CHANNELS.ROOMS_STOP, (_e, id: string) => manager.stopRecord(id))
 
   ipcMain.handle(IPC_CHANNELS.SETTINGS_GET, () => manager.getSettings())
-  ipcMain.handle(IPC_CHANNELS.SETTINGS_UPDATE, (_e, patch: Partial<AppSettings>) =>
-    manager.updateSettings(patch)
-  )
+  ipcMain.handle(IPC_CHANNELS.SETTINGS_UPDATE, async (_e, patch: Partial<AppSettings>) => {
+    const updated = await manager.updateSettings(patch)
+    if (patch.launchAtLogin !== undefined) {
+      applyLaunchAtLogin(updated.launchAtLogin)
+    }
+    return updated
+  })
   ipcMain.handle(IPC_CHANNELS.SETTINGS_PICK_OUTPUT_DIR, async () => {
     const res = await dialog.showOpenDialog({
       properties: ['openDirectory', 'createDirectory']
@@ -118,7 +139,10 @@ if (!gotSingleLock) {
     })
 
     registerIpcHandlers(monitor)
-    mainWindow = createWindow()
+    applyLaunchAtLogin(settings.launchAtLogin)
+
+    const launchedAtLogin = process.argv.includes('--autostart')
+    mainWindow = createWindow(launchedAtLogin && settings.minimizeToTray)
 
     tray = createAppTray({
       getWindow: () => mainWindow,

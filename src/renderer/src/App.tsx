@@ -67,12 +67,37 @@ export default function App() {
       <header className="app-header">
         <div className="header-left">
           <div className="brand">
-            <span className="brand-icon">
-              <Radio size={20} />
+            <span className="brand-icon brand-icon-svg" aria-hidden="true">
+              <svg viewBox="0 0 256 256" width="40" height="40">
+                <defs>
+                  <linearGradient id="brandFg16" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stopColor="#BD93F9" />
+                    <stop offset="100%" stopColor="#FF79C6" />
+                  </linearGradient>
+                </defs>
+                <rect
+                  x="12"
+                  y="12"
+                  width="232"
+                  height="232"
+                  rx="52"
+                  fill="#282A36"
+                  stroke="#44475A"
+                  strokeWidth="6"
+                />
+                <path
+                  d="M52 152 C82 96, 118 96, 146 152 C172 204, 194 186, 206 144"
+                  fill="none"
+                  stroke="url(#brandFg16)"
+                  strokeWidth="26"
+                  strokeLinecap="round"
+                />
+                <circle cx="176" cy="76" r="22" fill="#FF5555" />
+              </svg>
             </span>
             <div>
-              <div className="brand-title">LangLive VOD</div>
-              <div className="brand-sub">輕鬆自動備份每一場精彩直播</div>
+              <div className="brand-title">落日錄播</div>
+              <div className="brand-sub">LangLive VOD · 輕鬆自動備份每一場精彩直播</div>
             </div>
           </div>
 

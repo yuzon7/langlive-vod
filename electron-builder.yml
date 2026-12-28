@@ -20,8 +20,10 @@ extraResources:
     to: ffmpeg
     filter:
       - ffmpeg.exe
+  - from: build/icon.png
+    to: icon.png
 win:
-  signAndEditExecutable: false
+  icon: build/icon.ico
   target:
     - target: portable
       arch:

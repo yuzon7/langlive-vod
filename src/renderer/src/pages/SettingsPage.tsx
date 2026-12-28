@@ -303,6 +303,15 @@ export function SettingsPage({
               <label className="toggle-label">
                 <input
                   type="checkbox"
+                  checked={form.launchAtLogin}
+                  onChange={(e) => setForm({ ...form, launchAtLogin: e.target.checked })}
+                />
+                開機時自動啟動 LangLive VOD（搭配系統匣可靜默背景監控）
+              </label>
+
+              <label className="toggle-label">
+                <input
+                  type="checkbox"
                   checked={form.webhook.enabled}
                   onChange={(e) =>
                     setForm({

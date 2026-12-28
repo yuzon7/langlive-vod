@@ -8,11 +8,15 @@ export interface TrayOptions {
 }
 
 function createTrayIcon() {
-  // 16x16 indigo circle icon encoded as inline SVG data URL for zero external asset dependency
+  // #16 Dracula purple-pink wave + live REC dot icon
   const svg =
-    '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">' +
-    '<rect width="16" height="16" rx="4" fill="#4f46e5"/>' +
-    '<circle cx="8" cy="8" r="4" fill="#f43f5e"/>' +
+    '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 256 256">' +
+    '<defs><linearGradient id="fg16" x1="0" y1="0" x2="1" y2="1">' +
+    '<stop offset="0%" stop-color="#BD93F9"/><stop offset="100%" stop-color="#FF79C6"/>' +
+    '</linearGradient></defs>' +
+    '<rect x="12" y="12" width="232" height="232" rx="52" fill="#282A36" stroke="#44475A" stroke-width="6"/>' +
+    '<path d="M52 152 C82 96, 118 96, 146 152 C172 204, 194 186, 206 144" fill="none" stroke="url(#fg16)" stroke-width="28" stroke-linecap="round"/>' +
+    '<circle cx="176" cy="76" r="24" fill="#FF5555"/>' +
     '</svg>'
   const dataUrl = `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`
   return nativeImage.createFromDataURL(dataUrl)
@@ -20,7 +24,7 @@ function createTrayIcon() {
 
 export function createAppTray(options: TrayOptions): Tray {
   const tray = new Tray(createTrayIcon())
-  tray.setToolTip('LangLive VOD - 浪Live 自動錄製工具')
+  tray.setToolTip('落日錄播 · LangLive VOD')
 
   const rebuildMenu = (): void => {
     const paused = options.isPausedAll()

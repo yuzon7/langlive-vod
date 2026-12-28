@@ -324,6 +324,13 @@ body,
   box-shadow: var(--shadow);
 }
 
+.brand-icon-svg {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
 .brand-title {
   font-size: 17px;
   font-weight: 700;

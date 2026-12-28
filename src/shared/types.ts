@@ -67,6 +67,7 @@ export interface AppSettings {
   desktopNotify: boolean
   webhook: WebhookConfig
   minimizeToTray: boolean
+  launchAtLogin: boolean
 }
 
 export type LogLevel = 'info' | 'warn' | 'error'

@@ -15,6 +15,7 @@
 - `src/main/webhook.ts`：Discord / Telegram / 自訂 Webhook 純請求組裝模組
 - `src/main/notifier.ts`：Windows 原生桌面通知與 Webhook 發送器
 - `src/main/tray.ts`：系統匣常駐與優雅結束邏輯
+- `src/main/autolaunch.ts`：Windows 開機自啟動設定（支援 Portable `.exe` 真實路徑）
 - `src/renderer/src/App.tsx`：主視窗框架、頂部圓弧導覽列與 12 款主題快速切換
 - `src/renderer/src/themes.ts`：12 款常用軟體／開發者系統配色定義
 - `scripts/download-ffmpeg.mjs`：打包前自動下載官方最新版 Windows FFmpeg 腳本

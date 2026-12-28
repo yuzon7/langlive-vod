@@ -35,7 +35,8 @@ export function createDefaultSettings(): AppSettings {
       telegramBotToken: '',
       telegramChatId: ''
     },
-    minimizeToTray: true
+    minimizeToTray: true,
+    launchAtLogin: false
   }
 }
 
