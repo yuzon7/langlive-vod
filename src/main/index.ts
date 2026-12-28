@@ -139,7 +139,7 @@ if (!gotSingleLock) {
   })
 
   app.whenReady().then(async () => {
-    app.setAppUserModelId('com.yuzon7.langlive-vod')
+    app.setAppUserModelId('落日錄播 · LangLive VOD')
 
     const store = new AppStore()
     const { settings, rooms } = await store.init()

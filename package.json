@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "浪Live 專屬自動監控與錄製桌面軟體",
   "main": "./out/main/index.js",
-  "author": "yuzon7",
+  "author": "LangLive VOD",
   "license": "MIT",
   "scripts": {
     "dev": "electron-vite dev",

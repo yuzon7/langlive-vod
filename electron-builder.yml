@@ -1,5 +1,6 @@
-appId: com.yuzon7.langlive-vod
+appId: app.langlive.vod
 productName: LangLive VOD
+copyright: Copyright © 2026 LangLive VOD
 directories:
   buildResources: build
   output: dist
