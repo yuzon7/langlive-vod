@@ -23,7 +23,7 @@ describe('folderMatcher', () => {
     expect(normalizeAnchorName('Luna露娜🐸✨')).toBe('luna露娜')
   })
 
-  it('matches all DouyinLiveRecorder exact streamer folder names', () => {
+  it('matches exact streamer folder names including emojis', () => {
     const folders = [
       '++小星💕',
       'Sunny🍀💫💫',

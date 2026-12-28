@@ -21,7 +21,8 @@ const SECRET_CONTENT_RULES = [
   { name: 'AWS access key', regex: /\bAKIA[0-9A-Z]{16}\b/ },
   { name: 'Discord webhook URL with token', regex: /https:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/api\/webhooks\/\d{15,}\/[A-Za-z0-9_-]{20,}/ },
   { name: 'Telegram bot token', regex: /\b\d{8,10}:[A-Za-z0-9_-]{30,}\b/ },
-  { name: 'Session cookie secret', regex: /\b(?:ttwid|passport_csrf_token|d_ticket|msToken)=[A-Za-z0-9%_.-]{16,}/ }
+  { name: 'Session cookie secret', regex: /\b(?:ttwid|passport_csrf_token|d_ticket|msToken)=[A-Za-z0-9%_.-]{16,}/ },
+  { name: 'Personal Windows user path', regex: /[A-Za-z]:\\Users\\(?!demo\\|user\\|Public\\)[^\\\s"']+/i }
 ]
 
 const SELF_EXCLUDED_PATHS = new Set([
