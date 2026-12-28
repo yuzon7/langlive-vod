@@ -1,0 +1,80 @@
+export type VideoFormat = 'TS' | 'MP4' | 'FLV' | 'MKV' | 'MP3' | 'M4A'
+
+export type RoomStatus = 'idle' | 'checking' | 'offline' | 'recording' | 'remuxing' | 'error'
+
+export interface RoomItem {
+  id: string
+  roomId: string
+  rawInput: string
+  anchorName: string
+  autoMonitor: boolean
+  status: RoomStatus
+  lastError?: string
+  currentFile?: string
+  outputFolder?: string
+  durationSec: number
+  fileSizeBytes: number
+  startedAt?: number
+  lastCheckedAt?: number
+}
+
+export interface LiveInfoResult {
+  roomId: string
+  anchorName: string
+  isLive: boolean
+  flvUrl?: string
+  m3u8Url?: string
+  recordUrl?: string
+}
+
+export type WebhookType = 'discord' | 'telegram' | 'custom'
+
+export interface WebhookConfig {
+  enabled: boolean
+  type: WebhookType
+  url: string
+  telegramBotToken: string
+  telegramChatId: string
+}
+
+export interface AppSettings {
+  outputDir: string
+  format: VideoFormat
+  autoRemuxToMp4: boolean
+  deleteTsAfterRemux: boolean
+  segmentEnabled: boolean
+  segmentSeconds: number
+  minDiskSpaceGb: number
+  pollIntervalSec: number
+  ffmpegPath: string
+  proxyUrl: string
+  cookie: string
+  desktopNotify: boolean
+  webhook: WebhookConfig
+  minimizeToTray: boolean
+}
+
+export type LogLevel = 'info' | 'warn' | 'error'
+export type LogScope = 'monitor' | 'ffmpeg' | 'notify' | 'system'
+
+export interface LogEntry {
+  id: string
+  timestamp: number
+  level: LogLevel
+  scope: LogScope
+  roomId?: string
+  message: string
+}
+
+export interface SystemHealth {
+  ffmpegAvailable: boolean
+  ffmpegVersion?: string
+  ffmpegError?: string
+  freeDiskGb: number
+  diskWarning: boolean
+}
+
+export interface WebhookTestResult {
+  ok: boolean
+  detail: string
+}
