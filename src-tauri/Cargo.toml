@@ -11,8 +11,14 @@ rust-version = "1.97"
 name = "langlive_vod_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[features]
+# 將 build/ffmpeg/ffmpeg.exe 壓縮後內嵌進主程式（單檔發布版使用）
+embed-ffmpeg = ["dep:zstd", "dep:sha2"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
+zstd = { version = "0.13", optional = true }
+sha2 = { version = "0.10", optional = true }
 
 [dependencies]
 tauri = { version = "2", features = ["tray-icon", "image-ico", "image-png"] }
@@ -31,6 +37,8 @@ unicode-normalization = "0.1"
 dirs = "6"
 sysinfo = "0.33"
 url = "2"
+zstd = { version = "0.13", optional = true }
+sha2 = { version = "0.10", optional = true }
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.55"
@@ -41,3 +49,10 @@ codegen-units = 1
 lto = true
 opt-level = "s"
 strip = true
+
+# build.rs 需壓縮上百 MB 的 FFmpeg，未最佳化會非常慢
+[profile.release.build-override]
+opt-level = 3
+
+[profile.dev.build-override]
+opt-level = 3

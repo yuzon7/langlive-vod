@@ -18,7 +18,7 @@
    - 支援 Windows 原生桌面通知與選填 Webhook（Discord / Telegram / 自訂 JSON POST），提供一鍵測試通知。
 4. **圓弧現代化介面、13 款配色、系統匣常駐與持久化**
    - 採用 Stitch 方案 4 圓弧卡片版型，內建 13 款配色主題（極夜落日〔預設〕、Warm Creator、Fluent Light、GitHub Light/Dark、VS Code Dark+、One Dark Pro、Dracula、Nord、Tokyo Night、Catppuccin Latte/Mocha、Solarized Light），支援頂部列與設定頁即時切換並持久化保存。
-   - Windows 發行僅提供免安裝資料夾（主程式與 `ffmpeg/ffmpeg.exe`），即開即用。
+   - Windows 發行僅提供單檔免安裝 `.exe`（內嵌 FFmpeg），即開即用。
    - 關閉視窗時預設縮至系統匣背景監控與錄製；從系統匣「結束程式」時，會先優雅寫入 `q\n` 結束所有 FFmpeg 行程，並等待轉檔完成再退出。
    - 主播清單與系統設定以原子寫入保存於 `%APPDATA%\langlive-vod\data\`。
 

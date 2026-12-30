@@ -10,7 +10,7 @@ use tokio::sync::{Mutex, Notify, RwLock};
 use tokio::task::JoinHandle;
 use uuid::Uuid;
 
-use crate::autolaunch::{apply_launch_at_login, get_launch_at_login_status};
+use crate::autolaunch::{apply_launch_at_login, get_launch_at_login_status, sync_on_startup};
 use crate::disk::{get_free_disk_space_gb, is_disk_space_sufficient};
 use crate::ffmpeg::{
     check_ffmpeg, remux_ts_to_mp4, sanitize_file_name, start_ffmpeg_recording, RecordingHandle,
@@ -64,9 +64,10 @@ impl MonitorManager {
     pub async fn create(app: AppHandle) -> Arc<Self> {
         let store = Arc::new(AppStore::new());
         let (mut settings, rooms) = store.init().await;
+        let autolaunch_sync = sync_on_startup();
         settings.launch_at_login = get_launch_at_login_status();
 
-        Arc::new(Self {
+        let manager = Arc::new(Self {
             app,
             store,
             settings: RwLock::new(settings),
@@ -81,7 +82,18 @@ impl MonitorManager {
             paused_all: AtomicBool::new(false),
             shutting_down: AtomicBool::new(false),
             poll_wake: Notify::new(),
-        })
+        });
+        if let Err(err) = autolaunch_sync {
+            manager
+                .log(
+                    LogLevel::Warn,
+                    LogScope::System,
+                    &format!("更新開機自啟動設定失敗：{err}"),
+                    None,
+                )
+                .await;
+        }
+        manager
     }
 
     pub async fn start(self: &Arc<Self>) {

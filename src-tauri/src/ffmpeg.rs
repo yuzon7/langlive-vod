@@ -10,6 +10,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::process::Command;
 use tokio::sync::{oneshot, Mutex};
 
+use crate::bundled_ffmpeg;
 use crate::langlive::LANGLIVE_USER_AGENT;
 use crate::types::VideoFormat;
 
@@ -202,6 +203,15 @@ pub fn build_remux_args(input_ts_path: &str, output_mp4_path: &str) -> Vec<Strin
     ]
 }
 
+/// 在 blocking 執行緒解析路徑；單檔版首次使用時需解出內嵌的 FFmpeg。
+async fn resolve_ffmpeg_binary_async(configured_path: &str) -> String {
+    let configured = configured_path.to_string();
+    tokio::task::spawn_blocking(move || resolve_ffmpeg_binary(&configured))
+        .await
+        .unwrap_or_else(|_| "ffmpeg".to_string())
+}
+
+/// 偵測順序：自訂路徑 → 內嵌 FFmpeg → 主程式旁的 FFmpeg → 系統 `PATH`。
 pub fn resolve_ffmpeg_binary(configured_path: &str) -> String {
     let trimmed = configured_path.trim();
     if !trimmed.is_empty()
@@ -209,6 +219,10 @@ pub fn resolve_ffmpeg_binary(configured_path: &str) -> String {
         && !trimmed.eq_ignore_ascii_case("auto")
     {
         return trimmed.to_string();
+    }
+
+    if let Some(Ok(path)) = bundled_ffmpeg::ensure() {
+        return path.to_string_lossy().to_string();
     }
 
     let exe_name = if cfg!(windows) {
@@ -247,7 +261,7 @@ pub struct FfmpegCheckResult {
 }
 
 pub async fn check_ffmpeg(ffmpeg_path: &str) -> FfmpegCheckResult {
-    let bin = resolve_ffmpeg_binary(ffmpeg_path);
+    let bin = resolve_ffmpeg_binary_async(ffmpeg_path).await;
     let mut cmd = Command::new(&bin);
     cmd.arg("-version")
         .stdout(Stdio::piped())
@@ -284,11 +298,20 @@ pub async fn check_ffmpeg(ffmpeg_path: &str) -> FfmpegCheckResult {
                 }
             }
         }
-        Err(err) => FfmpegCheckResult {
-            available: false,
-            version: None,
-            error: Some(format!("找不到 FFmpeg（{bin}）：{err}")),
-        },
+        Err(err) => {
+            let bundled_error = tokio::task::spawn_blocking(bundled_ffmpeg::ensure)
+                .await
+                .ok()
+                .flatten()
+                .and_then(Result::err);
+            FfmpegCheckResult {
+                available: false,
+                version: None,
+                error: Some(
+                    bundled_error.unwrap_or_else(|| format!("找不到 FFmpeg（{bin}）：{err}")),
+                ),
+            }
+        }
     }
 }
 
@@ -297,7 +320,7 @@ pub async fn remux_ts_to_mp4(
     input_ts_path: &Path,
     delete_source: bool,
 ) -> Result<String, String> {
-    let bin = resolve_ffmpeg_binary(ffmpeg_path);
+    let bin = resolve_ffmpeg_binary_async(ffmpeg_path).await;
     let input_str = input_ts_path.to_string_lossy().to_string();
     let output_path = input_ts_path.with_extension("mp4");
     let output_str = output_path.to_string_lossy().to_string();
@@ -406,7 +429,7 @@ where
         .to_string_lossy()
         .to_string();
 
-    let bin = resolve_ffmpeg_binary(&options.ffmpeg_path);
+    let bin = resolve_ffmpeg_binary_async(&options.ffmpeg_path).await;
     let args = build_record_args(&BuildRecordArgsInput {
         stream_url: options.stream_url,
         output_path: output_path.clone(),

@@ -1,4 +1,5 @@
 pub mod autolaunch;
+pub mod bundled_ffmpeg;
 pub mod commands;
 pub mod disk;
 pub mod ffmpeg;
@@ -21,6 +22,15 @@ use crate::tray::setup_tray;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // 打包流程用來核對內嵌的 FFmpeg：只解壓縮就結束，不碰使用者設定。
+    let mut args = std::env::args_os().skip(1);
+    if args.next().is_some_and(|a| a == "--extract-ffmpeg") {
+        let ok = args.next().is_some_and(|dir| {
+            bundled_ffmpeg::extract_to(std::path::Path::new(&dir)).is_ok()
+        });
+        std::process::exit(if ok { 0 } else { 1 });
+    }
+
     let is_autostart = std::env::args().any(|a| a == "--autostart");
 
     tauri::Builder::default()
