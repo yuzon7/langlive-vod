@@ -1,7 +1,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex as StdMutex, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use chrono::Utc;
@@ -49,7 +49,11 @@ pub struct MonitorManager {
     logs: RwLock<VecDeque<LogEntry>>,
     health: RwLock<SystemHealth>,
     active_handles: Mutex<HashMap<String, Arc<RecordingHandle>>>,
-    pending_remux: Mutex<Vec<JoinHandle<()>>>,
+    /// 錄製結束後的收尾工作（含轉檔）。以同步鎖登記，確保 `RecordingHandle::stop()` 返回前已在清單內。
+    pending_remux: StdMutex<Vec<JoinHandle<()>>>,
+    /// 啟動錄製與結束程式互斥，避免結束途中又冒出未受管理的 FFmpeg。
+    start_gate: Mutex<()>,
+    shutdown_done: Mutex<bool>,
     poll_in_flight: AtomicBool,
     paused_all: AtomicBool,
     shutting_down: AtomicBool,
@@ -70,7 +74,9 @@ impl MonitorManager {
             logs: RwLock::new(VecDeque::with_capacity(MAX_LOGS)),
             health: RwLock::new(SystemHealth::default()),
             active_handles: Mutex::new(HashMap::new()),
-            pending_remux: Mutex::new(Vec::new()),
+            pending_remux: StdMutex::new(Vec::new()),
+            start_gate: Mutex::new(()),
+            shutdown_done: Mutex::new(false),
             poll_in_flight: AtomicBool::new(false),
             paused_all: AtomicBool::new(false),
             shutting_down: AtomicBool::new(false),
@@ -120,27 +126,50 @@ impl MonitorManager {
         });
     }
 
+    /// 停止所有錄製並等待轉檔完成。重複呼叫時，後到者會等待前者完成才返回。
     pub async fn shutdown(&self) {
-        if self.shutting_down.swap(true, Ordering::SeqCst) {
+        self.shutting_down.store(true, Ordering::SeqCst);
+        self.poll_wake.notify_waiters();
+
+        let mut done = self.shutdown_done.lock().await;
+        if *done {
             return;
         }
-        self.poll_wake.notify_waiters();
+
+        // 等待啟動到一半的錄製完成登記；之後的啟動會因 shutting_down 而放棄。
+        drop(self.start_gate.lock().await);
 
         let handles: Vec<Arc<RecordingHandle>> = {
             let mut guard = self.active_handles.lock().await;
             guard.drain().map(|(_, h)| h).collect()
         };
-        for handle in handles {
-            handle.stop().await;
+        let stops: Vec<JoinHandle<()>> = handles
+            .into_iter()
+            .map(|handle| tokio::spawn(async move { handle.stop().await }))
+            .collect();
+        for stop in stops {
+            let _ = stop.await;
         }
 
-        let remux_tasks: Vec<JoinHandle<()>> = {
-            let mut guard = self.pending_remux.lock().await;
-            std::mem::take(&mut *guard)
-        };
+        let remux_tasks = std::mem::take(
+            &mut *self
+                .pending_remux
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner),
+        );
         for task in remux_tasks {
             let _ = task.await;
         }
+        *done = true;
+    }
+
+    fn track_remux(&self, task: JoinHandle<()>) {
+        let mut pending = self
+            .pending_remux
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        pending.retain(|t| !t.is_finished());
+        pending.push(task);
     }
 
     pub async fn toggle_pause_all(self: &Arc<Self>) -> bool {
@@ -916,6 +945,12 @@ impl MonitorManager {
         )
         .await;
 
+        // 持有至房間狀態寫入為止，讓瞬間結束的 FFmpeg 收尾不會早於「錄製中」狀態。
+        let start_guard = self.start_gate.lock().await;
+        if self.shutting_down.load(Ordering::SeqCst) {
+            return;
+        }
+
         let session_started_at = now_millis();
         let mgr_prog = Arc::clone(self);
         let room_id_prog = room.id.clone();
@@ -980,7 +1015,7 @@ impl MonitorManager {
                     .await;
                 });
             },
-            move |code, stopped_manually| {
+            move |code, stopped_manually, output_path| {
                 let mgr = Arc::clone(&mgr_exit);
                 let id = room_id_exit.clone();
                 let rid = room_code_exit.clone();
@@ -989,14 +1024,7 @@ impl MonitorManager {
                 let folder = output_folder_for_exit.clone();
 
                 let task = tokio::spawn(async move {
-                    let output_path = {
-                        let rooms = mgr.rooms.read().await;
-                        rooms
-                            .iter()
-                            .find(|r| r.id == id)
-                            .and_then(|r| r.current_file.clone())
-                            .unwrap_or_default()
-                    };
+                    drop(mgr.start_gate.lock().await);
                     mgr.active_handles.lock().await.remove(&id);
                     mgr.handle_recording_exit(
                         &id,
@@ -1015,10 +1043,7 @@ impl MonitorManager {
                     .await;
                 });
 
-                let mgr_track = Arc::clone(&mgr_exit);
-                tokio::spawn(async move {
-                    mgr_track.pending_remux.lock().await.push(task);
-                });
+                mgr_exit.track_remux(task);
             },
         )
         .await;
@@ -1063,6 +1088,7 @@ impl MonitorManager {
             }
             let _ = self.store.save_rooms(&rooms).await;
         }
+        drop(start_guard);
         self.emit_rooms().await;
 
         self.log(

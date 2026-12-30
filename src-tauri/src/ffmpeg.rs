@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use chrono::Local;
 use regex::Regex;
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::process::Command;
 use tokio::sync::{oneshot, Mutex};
 
@@ -55,6 +55,33 @@ pub fn parse_ffmpeg_duration_seconds(stderr_chunk: &str) -> Option<u64> {
     let minutes: u64 = caps.get(2)?.as_str().parse().ok()?;
     let seconds: u64 = caps.get(3)?.as_str().parse().ok()?;
     Some(hours * 3600 + minutes * 60 + seconds)
+}
+
+/// 將 stderr 位元組切成行。FFmpeg 的 `-stats` 進度列以 `\r` 結尾、錄製結束才輸出 `\n`，
+/// 因此兩者都必須視為行尾，否則錄製期間收不到任何進度。
+#[derive(Default)]
+struct StderrLineSplitter {
+    pending: Vec<u8>,
+}
+
+impl StderrLineSplitter {
+    fn push(&mut self, chunk: &[u8]) -> Vec<String> {
+        let mut lines = Vec::new();
+        for &byte in chunk {
+            if byte == b'\r' || byte == b'\n' {
+                lines.extend(self.finish());
+            } else {
+                self.pending.push(byte);
+            }
+        }
+        lines
+    }
+
+    fn finish(&mut self) -> Option<String> {
+        let line = String::from_utf8_lossy(&self.pending).trim().to_string();
+        self.pending.clear();
+        (!line.is_empty()).then_some(line)
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -336,6 +363,8 @@ pub struct StartRecordingOptions {
     pub proxy_url: Option<String>,
 }
 
+/// `on_exit` 會在 `RecordingHandle::stop()` 返回之前執行完畢，
+/// 呼叫端可在其中同步登記後續工作（例如轉檔），確保結束程式時不會遺漏。
 pub async fn start_ffmpeg_recording<FP, FS, FE>(
     options: StartRecordingOptions,
     on_progress: FP,
@@ -345,7 +374,7 @@ pub async fn start_ffmpeg_recording<FP, FS, FE>(
 where
     FP: Fn(u64, u64) + Send + Sync + 'static,
     FS: Fn(String) + Send + Sync + 'static,
-    FE: FnOnce(Option<i32>, bool) + Send + 'static,
+    FE: FnOnce(Option<i32>, bool, String) + Send + 'static,
 {
     let safe_anchor = sanitize_file_name(&options.anchor_name);
     let output_folder = options
@@ -412,47 +441,42 @@ where
         let on_progress_c = Arc::clone(&on_progress);
         let on_stderr_c = Arc::clone(&on_stderr);
         tokio::spawn(async move {
-            let mut reader = BufReader::new(stderr_stream);
-            let mut buf = Vec::new();
-            let mut last_stat = Instant::now() - Duration::from_secs(5);
+            let mut stderr_stream = stderr_stream;
+            let mut splitter = StderrLineSplitter::default();
+            let mut chunk = [0u8; 4096];
+            let mut last_stat: Option<Instant> = None;
             loop {
-                buf.clear();
-                match reader.read_until(b'\n', &mut buf).await {
-                    Ok(0) => break,
-                    Ok(_) => {
-                        let text = String::from_utf8_lossy(&buf);
-                        for segment in text.split('\r') {
-                            if let Some(dur) = parse_ffmpeg_duration_seconds(segment) {
-                                if last_stat.elapsed() >= Duration::from_millis(1500) {
-                                    last_stat = Instant::now();
-                                    let size = if !is_segmented {
-                                        tokio::fs::metadata(&output_path_for_stat)
-                                            .await
-                                            .map(|m| m.len())
-                                            .unwrap_or(0)
-                                    } else {
-                                        0
-                                    };
-                                    on_progress_c(dur, size);
-                                }
-                                continue;
-                            }
-                            let trimmed = segment.trim();
-                            if !trimmed.is_empty()
-                                && !trimmed.starts_with("frame=")
-                                && !trimmed.starts_with("size=")
-                            {
-                                on_stderr_c(trimmed.to_string());
-                            }
+                let (lines, eof) = match stderr_stream.read(&mut chunk).await {
+                    Ok(0) | Err(_) => (splitter.finish().into_iter().collect(), true),
+                    Ok(n) => (splitter.push(&chunk[..n]), false),
+                };
+                for line in lines {
+                    if let Some(dur) = parse_ffmpeg_duration_seconds(&line) {
+                        if last_stat.map_or(true, |t| t.elapsed() >= Duration::from_millis(1500)) {
+                            last_stat = Some(Instant::now());
+                            let size = if !is_segmented {
+                                tokio::fs::metadata(&output_path_for_stat)
+                                    .await
+                                    .map(|m| m.len())
+                                    .unwrap_or(0)
+                            } else {
+                                0
+                            };
+                            on_progress_c(dur, size);
                         }
+                    } else if !line.starts_with("frame=") && !line.starts_with("size=") {
+                        on_stderr_c(line);
                     }
-                    Err(_) => break,
+                }
+                if eof {
+                    break;
                 }
             }
         });
     }
 
     let stopped_flag = Arc::clone(&stopped_manually);
+    let output_path_for_exit = output_path.clone();
     tokio::spawn(async move {
         let exit_code: Option<i32> = tokio::select! {
             status = child.wait() => {
@@ -476,7 +500,7 @@ where
         };
 
         let manual = stopped_flag.load(Ordering::SeqCst);
-        on_exit(exit_code, manual);
+        on_exit(exit_code, manual, output_path_for_exit);
         let _ = done_tx.send(());
     });
 
@@ -537,5 +561,20 @@ mod tests {
         let args = build_remux_args("a.ts", "a.mp4");
         assert!(args.contains(&"+faststart".to_string()));
         assert!(args.contains(&"copy".to_string()));
+    }
+
+    #[test]
+    fn splits_progress_on_carriage_return() {
+        let mut splitter = StderrLineSplitter::default();
+        assert!(splitter.push(b"frame=1 time=00:00:0").is_empty());
+        assert_eq!(
+            splitter.push(b"1.00 speed=1x\rframe=2 time=00:00:02.00"),
+            vec!["frame=1 time=00:00:01.00 speed=1x"]
+        );
+        assert_eq!(
+            splitter.push(b"\r\nwarning\n"),
+            vec!["frame=2 time=00:00:02.00", "warning"]
+        );
+        assert_eq!(splitter.finish(), None);
     }
 }
