@@ -18,7 +18,7 @@
     "test": "npm run test:scripts && npm run test:rust",
     "test:scripts": "node --test \"tests/*.test.mjs\"",
     "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
-    "build:win": "npm run prepare:ffmpeg && npm run build:web && tauri build --no-bundle && node scripts/package-portable.mjs"
+    "build:win": "npm run prepare:ffmpeg && npm run build:web && node scripts/build-release.mjs && node scripts/package-portable.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.5.0",

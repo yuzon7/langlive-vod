@@ -31,7 +31,7 @@ npm run typecheck
 npm run lint
 npm test
 npm run tauri:dev  # 啟動開發模式
-npm run build:win  # 自動下載官方最新版 FFmpeg 並組裝免安裝資料夾（dist/）
+npm run build:win  # 自動下載官方最新版 FFmpeg 並產生免安裝壓縮檔（dist/release/）
 ```
 
 ## 隱私與安全

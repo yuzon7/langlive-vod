@@ -28,5 +28,6 @@
 
 腳本與文件：
 - `scripts/download-ffmpeg.mjs`、`scripts/package-portable.mjs`：下載 FFmpeg、組裝免安裝資料夾
+- `scripts/build-release.mjs`、`scripts/release-privacy-check.mjs`：編譯時去除 exe 內的本機路徑，打包時檢查成品；發布檔一律用 `npm run build:win` 產生
 - `scripts/git-secret-guard.mjs`：提交與推送前的敏感內容檢查
 - `docs/specs/langlive-vod.md`：產品規格書
