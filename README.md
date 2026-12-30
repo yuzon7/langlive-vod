@@ -13,7 +13,7 @@
 ## 核心特色
 
 - **中文即時下拉搜尋**：輸入中文名稱、房間 ID 或浪Live 網址，即自動展開推薦清單，直接顯示是否開播中、頭像與折疊簡介，一鍵加入監控。
-- **免安裝 + 內建官方最新版 FFmpeg**：打包時自動納入官方 Windows Essentials 版 FFmpeg，啟動自動偵測，無需設定系統 `PATH`。
+- **單檔免安裝 + 內建官方最新版 FFmpeg**：打包時自動納入官方 Windows Essentials 版 FFmpeg，啟動自動偵測，無需設定系統 `PATH`。
 - **TS 防斷線錄製 + 無損轉 MP4**：預設以 `TS` 格式寫入避免斷網損檔，下播後自動無損快速封裝為 `MP4`；支援 `TS / MP4 / FLV / MKV / MP3 / M4A` 與定時分段。
 - **智慧掃描資料夾與改名同步**：可選取既有錄影目錄，依子資料夾名稱自動反推對應實況主並加入清單；實況主改名時自動同步資料夾名稱。
 - **13 款精選系統配色**：預設「極夜落日」，另內建暖陽奶油白、清爽天空藍、香草摩卡黑、北歐冰川藍等淺色與深色護眼主題。
@@ -31,13 +31,17 @@ npm run typecheck
 npm run lint
 npm test
 npm run tauri:dev  # 啟動開發模式
-npm run build:win  # 自動下載官方最新版 FFmpeg 並產生免安裝壓縮檔（dist/release/）
+npm run build:win  # 自動下載官方最新版 FFmpeg 並產生單檔免安裝 .exe（dist/release/）
 ```
 
 ## 隱私與安全
 
-- 所有開播偵測、錄製、轉檔與設定保存皆在您的本機執行（資料存於 `%APPDATA%\langlive-vod\`），無雲端後台、無遙測回傳、無廣告。
+- 所有開播偵測、錄製、轉檔與設定保存皆在您的本機執行（資料存於 `%APPDATA%\langlive-vod\`；v2 會把內建 FFmpeg 解到 `%LOCALAPPDATA%\langlive-vod\ffmpeg\`），無雲端後台、無遙測回傳、無廣告。
 - 本倉庫內建 `.githooks/pre-commit` 與 `.githooks/pre-push` 硬門控檢查腳本（`scripts/git-secret-guard.mjs`），防止敏感檔案、憑證與個人路徑意外提交至 Git。
+
+## 授權
+
+本專案採 [MIT](./LICENSE) 授權。內建的 [FFmpeg](https://ffmpeg.org/) 是獨立程式，採 GPL v3 授權，執行檔來自 [gyan.dev](https://www.gyan.dev/ffmpeg/builds/)。
 
 ## 免責聲明
 

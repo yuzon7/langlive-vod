@@ -35,6 +35,7 @@
       "icons/icon.ico",
       "icons/icon.png"
     ],
+    "publisher": "LangLive VOD",
     "copyright": "Copyright © 2026 LangLive VOD",
     "shortDescription": "浪Live 專屬自動監控與錄製桌面軟體",
     "windows": {

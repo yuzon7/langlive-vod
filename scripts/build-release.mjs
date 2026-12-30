@@ -16,7 +16,7 @@ const remaps = [
 const flags = remaps.map(([from, to]) => `--remap-path-prefix=${from}=${to}`)
 
 const cli = join(ROOT, 'node_modules', '@tauri-apps', 'cli', 'tauri.js')
-const result = spawnSync(process.execPath, [cli, 'build', '--no-bundle'], {
+const result = spawnSync(process.execPath, [cli, 'build', '--no-bundle', '--features', 'embed-ffmpeg'], {
   stdio: 'inherit',
   env: { ...process.env, CARGO_ENCODED_RUSTFLAGS: flags.join('\x1f') }
 })
