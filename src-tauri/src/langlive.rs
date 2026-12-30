@@ -345,8 +345,8 @@ mod tests {
 
     #[test]
     fn parses_pure_numeric_room_id() {
-        assert_eq!(parse_langlive_room_id("5612938").unwrap(), "5612938");
-        assert_eq!(parse_langlive_room_id("  1002345  ").unwrap(), "1002345");
+        assert_eq!(parse_langlive_room_id("1234567").unwrap(), "1234567");
+        assert_eq!(parse_langlive_room_id("  7654321  ").unwrap(), "7654321");
     }
 
     #[test]

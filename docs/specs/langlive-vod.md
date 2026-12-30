@@ -16,12 +16,12 @@
 3. **選填網路設定與通知**
    - 設定頁提供選填 Proxy URL 與 Cookie（預設免設定）。
    - 支援 Windows 原生桌面通知與選填 Webhook（Discord / Telegram / 自訂 JSON POST），提供一鍵測試通知。
-4. **圓弧現代化介面、12 款開發配色、系統匣常駐與持久化**
-   - 採用 Stitch 方案 4 圓弧卡片版型，內建 12 款常用軟體／開發者配色主題（Warm Creator、Fluent Light、GitHub Light/Dark、VS Code Dark+、One Dark Pro、Dracula、Nord、Tokyo Night、Catppuccin Latte/Mocha、Solarized Light），支援頂部列與設定頁即時切換並持久化保存。
-   - Windows 發行僅提供免安裝版（Portable `.exe`），免安裝即開即用。
-   - 關閉視窗時預設縮至系統匣背景監控與錄製；從系統匣「停止錄製並結束程式」時，會先優雅寫入 `q\n` 結束所有 FFmpeg 行程再退出。
-   - 主播清單與系統設定以原子寫入保存於 Electron `userData/data/`。
+4. **圓弧現代化介面、13 款配色、系統匣常駐與持久化**
+   - 採用 Stitch 方案 4 圓弧卡片版型，內建 13 款配色主題（極夜落日〔預設〕、Warm Creator、Fluent Light、GitHub Light/Dark、VS Code Dark+、One Dark Pro、Dracula、Nord、Tokyo Night、Catppuccin Latte/Mocha、Solarized Light），支援頂部列與設定頁即時切換並持久化保存。
+   - Windows 發行僅提供免安裝資料夾（主程式與 `ffmpeg/ffmpeg.exe`），即開即用。
+   - 關閉視窗時預設縮至系統匣背景監控與錄製；從系統匣「結束程式」時，會先優雅寫入 `q\n` 結束所有 FFmpeg 行程，並等待轉檔完成再退出。
+   - 主播清單與系統設定以原子寫入保存於 `%APPDATA%\langlive-vod\data\`。
 
 ## 3. 驗收標準
-- `npm run typecheck`、`npm run lint`、`npm test`、`npm run build`、`npm run build:win` 全部退出碼 `0`。
+- `npm run typecheck`、`npm run lint`、`npm test`、`npm run build:win` 全部退出碼 `0`。
 - 關閉視窗縮至系統匣、重啟後主播清單與設定完整保留。

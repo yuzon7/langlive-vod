@@ -5,7 +5,7 @@ description = "落日錄播 · LangLive VOD — 浪Live 專屬自動監控與錄
 authors = ["LangLive VOD"]
 license = "MIT"
 edition = "2021"
-rust-version = "1.77"
+rust-version = "1.97"
 
 [lib]
 name = "langlive_vod_lib"

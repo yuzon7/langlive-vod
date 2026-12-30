@@ -27,7 +27,7 @@ const SECRET_CONTENT_RULES = [
 
 const SELF_EXCLUDED_PATHS = new Set([
   'scripts/git-secret-guard.mjs',
-  'tests/secretGuard.test.ts'
+  'tests/secretGuard.test.mjs'
 ])
 
 export function findBlockedFilePaths(filePaths) {

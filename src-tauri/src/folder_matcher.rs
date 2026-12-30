@@ -364,4 +364,56 @@ mod tests {
         let best = pick_best_search_candidate("小雨滴", &candidates).unwrap();
         assert_eq!(best.room_id, "2");
     }
+
+    fn candidate(room_id: &str, anchor_name: &str) -> SearchAnchorResult {
+        SearchAnchorResult {
+            room_id: room_id.to_string(),
+            anchor_name: anchor_name.to_string(),
+            avatar_url: None,
+            bio: None,
+            is_live: false,
+            fans_count: Some(5000),
+        }
+    }
+
+    #[test]
+    fn normalizes_names_by_stripping_emoji_and_punctuation() {
+        assert_eq!(normalize_anchor_name("++小星💕"), "小星");
+        assert_eq!(normalize_anchor_name("Luna露娜🐸✨"), "luna露娜");
+    }
+
+    #[test]
+    fn extracts_progressive_search_keywords() {
+        assert_eq!(
+            extract_search_keywords("星光小兔💘兔兔🪽"),
+            vec!["星光小兔💘兔兔🪽", "星光小兔 兔兔", "兔兔", "星光小兔"]
+        );
+    }
+
+    #[test]
+    fn matches_by_fuzzy_name_and_room_id() {
+        let rooms = vec![
+            RoomRef {
+                room_id: "1000003".to_string(),
+                anchor_name: "Sunny🍀💫💫".to_string(),
+            },
+            RoomRef {
+                room_id: "1000004".to_string(),
+                anchor_name: "活力💗小晴💗".to_string(),
+            },
+        ];
+        let folders = vec!["Sunny".to_string(), "小晴_1000004".to_string()];
+        let res = match_folders_to_rooms("D:\\Rec", &folders, &rooms, &[]);
+        assert_eq!(res.matched.len(), 2);
+        assert_eq!(res.matched[0].room_id, "1000003");
+        assert!(matches!(res.matched[0].match_type, FolderMatchType::FuzzyName));
+        assert_eq!(res.matched[1].room_id, "1000004");
+        assert!(matches!(res.matched[1].match_type, FolderMatchType::RoomId));
+    }
+
+    #[test]
+    fn rejects_weak_search_candidates() {
+        let weak = [candidate("2000099", "demo小西💘")];
+        assert!(pick_best_search_candidate("星光小兔💘兔兔🪽", &weak).is_none());
+    }
 }

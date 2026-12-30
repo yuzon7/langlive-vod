@@ -12,9 +12,11 @@
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
     "typecheck": "tsc --noEmit -p tsconfig.web.json",
-    "lint": "eslint src/renderer src/shared",
+    "lint": "eslint .",
     "prepare": "git config core.hooksPath .githooks",
     "prepare:ffmpeg": "node scripts/download-ffmpeg.mjs",
+    "test": "npm run test:scripts && npm run test:rust",
+    "test:scripts": "node --test \"tests/*.test.mjs\"",
     "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
     "build:win": "npm run prepare:ffmpeg && npm run build:web && tauri build --no-bundle && node scripts/package-portable.mjs"
   },

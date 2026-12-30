@@ -13,7 +13,7 @@
 ## 核心特色
 
 - **中文即時下拉搜尋**：輸入中文名稱、房間 ID 或浪Live 網址，即自動展開推薦清單，直接顯示是否開播中、頭像與折疊簡介，一鍵加入監控。
-- **單檔免安裝 + 內建官方最新版 FFmpeg**：打包時自動納入官方 Windows Essentials 版 FFmpeg，啟動自動偵測，無需設定系統 `PATH`。
+- **免安裝 + 內建官方最新版 FFmpeg**：打包時自動納入官方 Windows Essentials 版 FFmpeg，啟動自動偵測，無需設定系統 `PATH`。
 - **TS 防斷線錄製 + 無損轉 MP4**：預設以 `TS` 格式寫入避免斷網損檔，下播後自動無損快速封裝為 `MP4`；支援 `TS / MP4 / FLV / MKV / MP3 / M4A` 與定時分段。
 - **智慧掃描資料夾與改名同步**：可選取既有錄影目錄，依子資料夾名稱自動反推對應實況主並加入清單；實況主改名時自動同步資料夾名稱。
 - **13 款精選系統配色**：預設「極夜落日」，另內建暖陽奶油白、清爽天空藍、香草摩卡黑、北歐冰川藍等淺色與深色護眼主題。
@@ -21,15 +21,17 @@
 
 ## 開發與建置
 
-需求：Node.js 22+（Windows 10/11 64-bit）
+`main` 為 v2（Rust + Tauri v2），上方下載連結仍是 v1.0.0（Electron）；v2 尚未發布。
+
+需求：Windows 10/11 64-bit、Node.js 22+、Rust 1.97+（MSVC 工具鏈）與 WebView2 Runtime
 
 ```bash
 npm install
 npm run typecheck
 npm run lint
 npm test
-npm run dev        # 啟動開發模式
-npm run build:win  # 自動下載官方最新版 FFmpeg 並打包 Windows 免安裝 .exe
+npm run tauri:dev  # 啟動開發模式
+npm run build:win  # 自動下載官方最新版 FFmpeg 並組裝免安裝資料夾（dist/）
 ```
 
 ## 隱私與安全

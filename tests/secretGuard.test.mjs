@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
 import { findBlockedFilePaths, scanDiffForSecrets } from '../scripts/git-secret-guard.mjs'
 
 describe('git-secret-guard', () => {
@@ -15,10 +16,10 @@ describe('git-secret-guard', () => {
       'data/.rename-history.json',
       'website/index.html',
       'build/ffmpeg/ffmpeg.exe',
-      'src/main/index.ts'
+      'src-tauri/src/main.rs'
     ])
 
-    expect(blocked.map((b) => b.file)).toEqual([
+    assert.deepEqual(blocked.map((b) => b.file), [
       '.env',
       '.env.local',
       'certs/server.pem',
@@ -46,8 +47,8 @@ describe('git-secret-guard', () => {
     ].join('\n')
 
     const hits = scanDiffForSecrets(diff)
-    expect(hits).toHaveLength(2)
-    expect(hits.map((h) => h.rule)).toEqual([
+    assert.equal(hits.length, 2)
+    assert.deepEqual(hits.map((h) => h.rule), [
       'GitHub token',
       'Discord webhook URL with token'
     ])
