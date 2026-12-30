@@ -34,6 +34,8 @@ npm run tauri:dev  # 啟動開發模式
 npm run build:win  # 自動下載官方最新版 FFmpeg 並產生單檔免安裝 .exe（dist/release/）
 ```
 
+以 Claude 與 Antigravity 輪流開發的方式見 [docs/collaboration.md](./docs/collaboration.md)。
+
 ## 隱私與安全
 
 - 所有開播偵測、錄製、轉檔與設定保存皆在您的本機執行（資料存於 `%APPDATA%\langlive-vod\`；v2 會把內建 FFmpeg 解到 `%LOCALAPPDATA%\langlive-vod\ffmpeg\`），無雲端後台、無遙測回傳、無廣告。
