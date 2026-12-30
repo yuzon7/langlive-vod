@@ -8,28 +8,6 @@ import type {
   WebhookTestResult
 } from './types'
 
-export const IPC_CHANNELS = {
-  ROOMS_LIST: 'rooms:list',
-  ROOMS_ADD: 'rooms:add',
-  ROOMS_REMOVE: 'rooms:remove',
-  ROOMS_TOGGLE_MONITOR: 'rooms:toggleMonitor',
-  ROOMS_START_MANUAL: 'rooms:startManual',
-  ROOMS_STOP: 'rooms:stop',
-  ROOMS_SYNC_FOLDERS: 'rooms:syncFolders',
-  ROOMS_SEARCH: 'rooms:search',
-  SETTINGS_GET: 'settings:get',
-  SETTINGS_UPDATE: 'settings:update',
-  SETTINGS_PICK_OUTPUT_DIR: 'settings:pickOutputDir',
-  SETTINGS_TEST_WEBHOOK: 'settings:testWebhook',
-  SYSTEM_HEALTH: 'system:health',
-  SYSTEM_OPEN_FOLDER: 'system:openFolder',
-  LOGS_LIST: 'logs:list',
-  LOGS_CLEAR: 'logs:clear',
-  EVENT_ROOMS_UPDATED: 'event:roomsUpdated',
-  EVENT_LOG_APPENDED: 'event:logAppended',
-  EVENT_HEALTH_UPDATED: 'event:healthUpdated'
-} as const
-
 export interface LangLiveApi {
   listRooms: () => Promise<RoomItem[]>
   addRoom: (input: string) => Promise<RoomItem>

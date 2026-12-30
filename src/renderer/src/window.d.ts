@@ -1,4 +1,4 @@
-import type { LangLiveApi } from '../shared/ipc'
+import type { LangLiveApi } from '../../shared/ipc'
 
 declare global {
   interface Window {
