@@ -22,6 +22,10 @@ Thumbs.db
 *secret*.json
 *credential*.json
 
+# Personal AI tool settings (shared rules live in AGENTS.md)
+CLAUDE.local.md
+.claude/settings.local.json
+
 # Local runtime data, cookies, and imported recorder configs
 config.ini
 URL_config.ini
