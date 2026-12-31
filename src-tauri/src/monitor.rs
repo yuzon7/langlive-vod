@@ -1398,3 +1398,68 @@ impl MonitorManager {
         self.store.append_log_line(&line).await;
     }
 }
+
+#[cfg(test)]
+mod smoke {
+    use super::*;
+
+    fn room(i: usize) -> RoomItem {
+        serde_json::from_value(serde_json::json!({
+            "id": format!("r{i}"), "roomId": format!("100{i}"), "rawInput": "x",
+            "anchorName": format!("測試主播{i}"), "autoMonitor": false, "status": "idle",
+            "durationSec": 0, "fileSizeBytes": 0
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn records_stops_and_shuts_down() {
+        let app = tauri::Builder::default()
+            .any_thread()
+            .plugin(tauri_plugin_notification::init())
+            .build(tauri::generate_context!())
+            .unwrap();
+        let handle = app.handle().clone();
+        tauri::async_runtime::block_on(async move {
+            let url = std::env::var("SMOKE_STREAM").unwrap();
+            let out = std::env::temp_dir().join("smoke-out");
+            let _ = std::fs::remove_dir_all(&out);
+            let m = MonitorManager::create(handle).await;
+            {
+                let mut s = m.settings.write().await;
+                s.output_dir = out.to_string_lossy().into();
+                s.desktop_notify = false;
+            }
+            for i in 0..3 {
+                m.rooms.write().await.push(room(i));
+                m.begin_recording(room(i), url.clone()).await;
+            }
+            tokio::time::sleep(Duration::from_secs(8)).await;
+            for r in m.get_rooms().await {
+                println!("SMOKE {} {:?} dur={} size={}", r.id, r.status, r.duration_sec, r.file_size_bytes);
+                assert_eq!(r.status, RoomStatus::Recording);
+                assert!(r.duration_sec >= 2 && r.file_size_bytes > 0);
+            }
+            m.stop_record("r0").await.unwrap();
+            m.shutdown().await;
+            let mut names = vec![];
+            for d in std::fs::read_dir(&out).unwrap() {
+                for f in std::fs::read_dir(d.unwrap().path()).unwrap() {
+                    let f = f.unwrap();
+                    println!("SMOKE file {:?} {}", f.path(), f.metadata().unwrap().len());
+                    names.push(f.path());
+                }
+            }
+            assert_eq!(names.len(), 3);
+            for p in names {
+                assert_eq!(p.extension().unwrap(), "mp4");
+                let bin = crate::ffmpeg::resolve_ffmpeg_binary("");
+                let o = std::process::Command::new(bin)
+                    .args(["-v", "error", "-i"]).arg(&p).args(["-f", "null", "-"]).output().unwrap();
+                println!("SMOKE decode ok={} err={}", o.status.success(), String::from_utf8_lossy(&o.stderr));
+                assert!(o.status.success());
+            }
+        });
+        std::process::exit(0);
+    }
+}

@@ -1,0 +1,47 @@
+name: v2 windows smoke
+on:
+  push:
+    branches: [ci/v2-windows-smoke]
+permissions:
+  contents: read
+jobs:
+  app:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: rustup update stable --no-self-update; rustup default stable; rustc -V
+      - run: git checkout 5911c45aeea2fd9b40b0057c037c4518c3248496 -- src-tauri
+      - run: npm ci
+      - run: npm run build:win
+      - run: ./smoke/launch.ps1
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screen, path: smoke/screen.png }
+  recording:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: rustup update stable --no-self-update; rustup default stable
+      - run: npm ci
+      - run: npm run prepare:ffmpeg
+      - run: npm run build:web
+      - run: npm run test:scripts
+      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml --lib -- --skip smoke
+      - name: record
+        shell: pwsh
+        run: |
+          $s = Start-Process node smoke/stream.mjs -PassThru -NoNewWindow
+          Start-Sleep 2
+          $env:SMOKE_STREAM = 'http://127.0.0.1:8099/live.ts'
+          cargo test --locked --manifest-path src-tauri/Cargo.toml --features embed-ffmpeg --lib -- --nocapture smoke
+          $code = $LASTEXITCODE
+          Stop-Process -Id $s.Id -Force
+          exit $code
