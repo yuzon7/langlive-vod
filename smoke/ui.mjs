@@ -1,4 +1,9 @@
-const pages = await (await fetch('http://127.0.0.1:9222/json')).json()
+let pages
+for (let i = 0; !pages?.some((p) => p.type === 'page'); i++) {
+  try { pages = await (await fetch('http://127.0.0.1:9222/json')).json() } catch (e) { if (i > 30) throw e }
+  if (i > 30) break
+  await new Promise((r) => setTimeout(r, 1000))
+}
 const ws = new WebSocket(pages.find((p) => p.type === 'page').webSocketDebuggerUrl)
 await new Promise((r) => (ws.onopen = r))
 let id = 0
